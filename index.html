@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recharge V2G et usure des batteries : une journée rejouée</title>
+<meta name="description" content="Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f5f6;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --ink-2: #5a6570;
+  --hair: #e3e7ea;
+  --axis: #c2c8cd;
+  --band: #e9edf0;
+  --choisi: #257de0;
+  --reference: #f47230;
+  --critique: #dc3c3d;
+  --focus: #0f4a96;
+  --sans: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cond: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.55 var(--sans); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.col { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+.large { max-width: 70rem; margin: 0 auto; padding: 0 1.25rem; }
+header { padding: 3rem 0 1.5rem; }
+.contexte { font: 500 0.95rem/1.4 var(--cond); color: var(--ink-2); margin: 0 0 1rem; }
+h1 { font: 700 clamp(1.9rem, 4.2vw, 2.8rem)/1.08 var(--sans); letter-spacing: -0.015em; margin: 0 0 1rem; max-width: 20ch; }
+header p { margin: 0 0 0.8rem; }
+.planche { background: var(--surface); border-block: 1px solid var(--hair); padding: 1.5rem 0 1.5rem; margin-bottom: 3rem; }
+
+.commandes { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; margin-bottom: 1rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { font: 600 0.92rem/1.3 var(--cond); color: var(--ink-2); padding: 0; margin-bottom: 0.35rem; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 0.95rem/1 var(--cond); color: var(--ink); background: transparent; border: 0; border-right: 1px solid var(--hair); padding: 0.55rem 0.75rem; cursor: pointer; min-height: 2.25rem; }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: #eef2f5; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.seg button:focus-visible { outline-offset: -3px; }
+.seg.petit button { padding: 0.45rem 0.6rem; min-height: 2rem; }
+
+.lecture { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin: 0.25rem 0 0.5rem; }
+.jouer { font: 600 1rem/1 var(--sans); color: #fff; background: var(--choisi); border: 0; border-radius: 6px; padding: 0.7rem 1.1rem; cursor: pointer; min-height: 2.6rem; min-width: 11.5rem; }
+.jouer:hover { background: #1b64be; }
+.jouer.en-cours { background: var(--ink); }
+.temps { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 20rem; }
+.temps input[type=range] { flex: 1; accent-color: var(--ink); min-width: 10rem; }
+#horloge { font: 600 1.35rem/1 var(--sans); font-variant-numeric: tabular-nums; min-width: 9.5rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.defile { overflow-x: auto; }
+.bilan { width: 100%; min-width: 54rem; border-collapse: collapse; font-size: 0.95rem; margin: 0.25rem 0 1rem; }
+.bilan th, .bilan td { padding: 0.35rem 0.6rem; text-align: right; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.bilan th:first-child, .bilan td:first-child { text-align: left; }
+.bilan thead th { font: 600 0.88rem/1.25 var(--cond); color: var(--ink-2); vertical-align: bottom; }
+.bilan tbody th { font-weight: 400; }
+.bilan tbody tr.choisi th, .bilan tbody tr.choisi td { font-weight: 650; }
+.cle { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 0.45rem; border-radius: 1px; }
+.cle-pt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; margin-right: 0.45rem; }
+.cles { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.92rem; color: var(--ink-2); margin: 0 0 0.5rem; }
+.cles > span { display: inline-flex; align-items: center; white-space: nowrap; max-width: 100%; }
+.cles > span.long { white-space: normal; }
+
+.fig { position: relative; }
+.fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.fig-titre { font: 600 0.95rem/1.3 var(--cond); color: var(--ink-2); margin: 0.75rem 0 0.15rem; }
+.legende-fig { font-size: 0.98rem; margin: 0.75rem 0 0; max-width: 48rem; }
+svg text { font-family: var(--sans); fill: var(--ink-2); font-size: 12px; }
+svg .ink { fill: var(--ink); }
+.grille { stroke: var(--hair); stroke-width: 1; }
+.axe { stroke: var(--axis); stroke-width: 1; }
+
+.bulle { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid rgba(11,11,11,0.12); border-radius: 6px; padding: 0.5rem 0.65rem; font-size: 0.85rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(23,33,43,0.12); min-width: 11rem; z-index: 5; display: none; font-variant-numeric: tabular-nums; }
+.bulle .t { font-weight: 600; margin-bottom: 0.25rem; }
+.bulle .l { display: flex; align-items: center; gap: 0.4rem; justify-content: space-between; }
+.bulle .l span:first-child { display: inline-flex; align-items: center; color: var(--ink-2); }
+.bulle .l b { font-weight: 600; }
+.vide { padding: 2rem 0; color: var(--ink-2); }
+.role-jour { margin: -0.25rem 0 1rem; font-size: 0.95rem; color: var(--ink-2); max-width: 52rem; }
+
+@media (max-width: 640px) { header { padding-top: 2rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+
+
+<section aria-label="Une journée rejouée pas à pas">
+  <div class="planche">
+    <div class="large">
+      <p class="vide" id="sans-donnees" hidden>Aucune donnée : lancez <code>python animation_rl.py</code> dans le dossier d'EV2Gym, qui écrit <code>donnees/projet.js</code> dans ce dossier.</p>
+      <div id="figure">
+        <div class="commandes" role="group" aria-label="Réglages">
+          <fieldset id="fs-scenario" hidden>
+            <legend>Scénario</legend>
+            <div class="seg" id="ctl-scenario"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Journée de test</legend>
+            <div class="seg" id="ctl-jour"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Méthode</legend>
+            <div class="seg" id="ctl-methode"></div>
+          </fieldset>
+        </div>
+        <p class="role-jour" id="role-jour"></p>
+
+        <div class="lecture">
+          <button type="button" class="jouer" id="btn-lecture">Rejouer la journée</button>
+          <div class="temps">
+            <label for="curseur-temps" class="sr">Heure de la journée</label>
+            <input type="range" id="curseur-temps" min="0" max="85" step="1" value="85">
+            <output id="horloge" for="curseur-temps"></output>
+          </div>
+          <fieldset>
+            <legend class="sr">Vitesse de lecture</legend>
+            <div class="seg petit" id="ctl-vitesse"></div>
+          </fieldset>
+        </div>
+
+        <div class="fig">
+          <svg id="svg-parking" role="img" aria-label="Le parking vu de haut : énergie de chaque voiture et puissance de sa borne"></svg>
+        </div>
+
+        <div class="defile">
+          <table class="bilan" aria-label="Bilan">
+            <thead><tr>
+              <th scope="col" id="bilan-titre">Sur toute la journée</th>
+              <th scope="col">Électricité (€)</th>
+              <th scope="col">Usure des batteries (€)</th>
+              <th scope="col">Coût total (€)</th>
+              <th scope="col">Énergie non livrée (kWh)</th>
+              <th scope="col">Voitures parties sans leur énergie (plus de 0,5 kWh manquant)</th>
+              <th scope="col">Énergie revendue (kWh)</th>
+              <th scope="col">Au-dessus de la limite haute du transformateur (kWh)</th>
+              <th scope="col">Sous la limite basse du transformateur (kWh)</th>
+            </tr></thead>
+            <tbody id="bilan-corps"></tbody>
+          </table>
+        </div>
+
+        <div class="fig" id="fig-jour">
+          <p class="fig-titre">Prix de l'électricité (€/kWh), connu la veille</p>
+          <svg id="svg-prix" role="img" aria-label="Prix de l'électricité au cours de la journée"></svg>
+          <p class="fig-titre">Puissance totale des bornes (kW) ; positive en charge, négative en revente</p>
+          <div class="cles" id="cles-puissance"></div>
+          <svg id="svg-puissance" role="img" aria-label="Puissance totale des bornes"></svg>
+          <p class="fig-titre" id="titre-vehicules">Énergie de chaque voiture, de son arrivée à son départ</p>
+          <svg id="svg-vehicules" role="img" aria-label="Énergie de chaque voiture pendant son séjour"></svg>
+          <p class="cles" id="cle-vehicules"></p>
+          <div class="bulle" id="bulle" role="status"></div>
+        </div>
+        <p class="legende-fig" id="legende"></p>
+        <p class="legende-fig" id="note-usure" style="color: var(--ink-2); font-size: 0.9rem;"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Un fichier par scénario, écrit par animation_rl.py ; en ajouter un = une ligne de plus. -->
+<script src="donnees/projet.js"></script>
+<script src="donnees/mpc.js"></script>
+<script>
+"use strict";
+(function () {
+const SC = window.SCENARIOS || [];
+if (!SC.length) {
+  document.getElementById("sans-donnees").hidden = false;
+  document.getElementById("figure").hidden = true;
+  return;
+}
+const NS = "http://www.w3.org/2000/svg";
+const COUL = { choisi: "#257de0", reference: "#f47230", revente: "#6a4ce2", critique: "#dc3c3d",
+               ink: "#17212b", ink2: "#5a6570", axe: "#c2c8cd", bande: "#e9edf0" };
+const SEUIL_SANS = 0.5;
+const ROLES = { ordinaire: "Ordinaire", manque: "Énergie non livrée", revente: "Beaucoup de revente" };
+const POURQUOI = {
+  ordinaire: a => `Journée ordinaire : l'écart de coût total (électricité et usure) entre ${a} et la référence y est le plus proche de la médiane des 100 journées de test, et les deux livrent toute l'énergie demandée.`,
+  manque: a => `Parmi les 100 journées de test, c'est celle où ${a} laisse le plus d'énergie non livrée : le pire cas, pas une journée typique.`,
+  revente: a => `Parmi les autres journées de test, c'est celle où ${a} revend le plus d'énergie au réseau.`,
+  choisie: () => "Journée de test choisie à la main.",
+};
+const VITESSES = [["300", "×1"], ["150", "×2"], ["70", "×4"]];
+const MG = { g: 56, d: 16 };
+
+// ---------- utilitaires ----------
+function nb(v, d = 2) {
+  if (v === null || v === undefined || !isFinite(v)) return "–";
+  const s = Math.abs(v).toLocaleString("fr-CA", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return (v < 0 && Number(s.replace(/\s/g, "").replace(",", ".")) !== 0 ? "−" : "") + s;
+}
+function el(tag, attrs, parent, texte) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (texte !== undefined) e.textContent = texte;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function vider(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+function echelle(d0, d1, r0, r1) { const k = (r1 - r0) / (d1 - d0 || 1); const f = v => r0 + (v - d0) * k; f.inv = p => d0 + (p - r0) / k; return f; }
+function graduations(lo, hi, n = 5) {
+  const pas0 = (hi - lo) / n || 1, p = Math.pow(10, Math.floor(Math.log10(pas0))), m = pas0 / p;
+  const pas = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, out = [];
+  const debut = Math.floor(lo / pas + 1e-9) * pas, fin = Math.ceil(hi / pas - 1e-9) * pas;
+  for (let v = debut; v <= fin + pas * 1e-6; v += pas) out.push(Math.abs(v) < pas * 1e-9 ? 0 : v);
+  return { val: out, pas };
+}
+function decimales(pas) { return Math.max(0, -Math.floor(Math.log10(pas) + 1e-9)); }
+function dateFr(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
+}
+function heure(J, t) {
+  let h = J.debut_h + t * J.dt_h; h = ((h % 24) + 24) % 24;
+  const hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60);
+  return hh + " h " + String(mm).padStart(2, "0");
+}
+function somme(M) {
+  const s = new Array(M.P[0].length).fill(0);
+  M.P.forEach(l => l.forEach((v, t) => { s[t] += v || 0; }));
+  return s;
+}
+
+// ---------- état ----------
+const etat = { sc: 0, jour: 0, methode: null, t: null, minuterie: null, vitesse: "150", dejaJoue: false };
+const scenario = () => SC[etat.sc];
+const jour = () => scenario().journees[etat.jour];
+const nomMethode = id => (scenario().methodes.find(m => m.id === id) || {}).nom || id;
+const nomCourt = id => nomMethode(id).split(/ avec | \(/)[0];
+function methodeParDefaut() {
+  const s = scenario(), autre = s.methodes.find(m => m.id !== s.reference);
+  return (autre || s.methodes[0]).id;
+}
+etat.methode = methodeParDefaut();
+etat.t = jour().T;
+
+function boutons(conteneur, options, actif, auClic) {
+  vider(conteneur);
+  options.forEach(([val, txt, titre]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = txt;
+    if (titre) b.title = titre;
+    b.setAttribute("aria-pressed", String(String(val) === String(actif)));
+    b.addEventListener("click", () => auClic(val));
+    conteneur.appendChild(b);
+  });
+}
+function majCommandes() {
+  document.getElementById("fs-scenario").hidden = SC.length < 2;
+  boutons(document.getElementById("ctl-scenario"), SC.map((s, k) => [k, s.nom]), etat.sc, v => {
+    pause(); etat.sc = v; etat.jour = 0; etat.methode = methodeParDefaut(); etat.t = jour().T; majCommandes(); dessiner();
+  });
+  boutons(document.getElementById("ctl-jour"),
+    scenario().journees.map((j, k) => [k, ROLES[j.role] || dateFr(j.date), dateFr(j.date) + " (graine " + j.graine + ")"]),
+    etat.jour, v => { pause(); etat.jour = v; etat.t = jour().T; majCommandes(); dessiner(); });
+  boutons(document.getElementById("ctl-methode"), scenario().methodes.map(m => [m.id, m.nom]), etat.methode,
+    v => { etat.methode = v; majCommandes(); dessiner(); });
+  boutons(document.getElementById("ctl-vitesse"), VITESSES, etat.vitesse,
+    v => { etat.vitesse = v; majCommandes(); if (etat.minuterie) { pause(); jouer(); } });
+}
+
+// ---------- lecture ----------
+function majBouton() {
+  const b = document.getElementById("btn-lecture"), T = jour().T;
+  b.textContent = etat.minuterie ? "Pause" : etat.t > 0 && etat.t < T ? "Reprendre" : "Rejouer la journée";
+  b.classList.toggle("en-cours", !!etat.minuterie);
+}
+function jouer() {
+  if (etat.minuterie) return;
+  const T = jour().T;
+  if (etat.t >= T) etat.t = 0;
+  etat.dejaJoue = true;
+  etat.minuterie = setInterval(() => {
+    etat.t = Math.min(etat.t + 1, T);
+    if (etat.t >= T) pause();
+    dessiner();
+  }, Number(etat.vitesse));
+  majBouton(); dessiner();
+}
+function pause() { if (etat.minuterie) clearInterval(etat.minuterie); etat.minuterie = null; majBouton(); }
+
+// ---------- bilan jusqu'au pas tc (exclu) ; usure comptée au départ de chaque voiture ----------
+function bilan(J, M, tc) {
+  const fin = Math.min(tc, J.T);
+  let cout = 0, revendu = 0, haut = 0, bas = 0;
+  for (let s = 0; s < fin; s++) {
+    let ch = 0, dis = 0;
+    M.P.forEach(l => { const v = l[s] || 0; if (v > 0) ch += v; else dis -= v; });
+    cout += J.dt_h * (J.prix[s] * ch - J.prix_vente[s] * dis);
+    revendu += J.dt_h * dis;
+    const tot = ch - dis + J.base[s];
+    haut += J.dt_h * Math.max(tot - J.p_max[s], 0);
+    bas += J.dt_h * Math.max(J.p_min[s] - tot, 0);
+  }
+  if (tc >= J.T) return { cout: M.cout, usure: M.usure_eur, manquant: M.manquant, sans: M.ve_non_satisfaits,
+                          revendu: M.revendu, haut, bas };
+  const partis = M.vehicules.filter(v => v.depart < tc);
+  return { cout, revendu, haut, bas, usure: partis.reduce((a, v) => a + v.usure_eur, 0),
+           manquant: partis.reduce((a, v) => a + v.manquant, 0), sans: partis.filter(v => v.manquant > SEUIL_SANS).length };
+}
+
+function axeTemps(svg, J, x, y0) {
+  for (let t = 0; t <= J.T; t++) {
+    const h = J.debut_h + t * J.dt_h;
+    if (Math.abs(h - Math.round(h)) > 1e-6 || Math.round(h) % 3 !== 0) continue;
+    el("line", { x1: x(t), x2: x(t), y1: y0, y2: y0 + 4, class: "axe" }, svg);
+    el("text", { x: x(t), y: y0 + 17, "text-anchor": "middle" }, svg, heure(J, t).replace(" 00", ""));
+  }
+}
+function paliers(vals, x, y) {
+  let d = "";
+  vals.forEach((v, t) => { if (v === null || v === undefined) return; d += (d ? "L" : "M") + x(t) + "," + y(v) + "L" + x(t + 1) + "," + y(v); });
+  return d;
+}
+function maintenant(svg, x, tc, y0, y1, T) {
+  if (tc < T) el("line", { x1: x(tc), x2: x(tc), y1: y0, y2: y1, stroke: COUL.ink, "stroke-width": 1.25 }, svg);
+}
+const largeur = svg => Math.max(320, svg.parentNode.clientWidth);
+let curseurs = [];
+
+// ---------- dessin ----------
+function dessiner() {
+  const S = scenario(), J = jour(), mid = etat.methode, M = J.methodes[mid], T = J.T;
+  const ref = S.reference !== mid && J.methodes[S.reference] ? S.reference : null, R = ref ? J.methodes[ref] : null;
+  const tc = Math.max(0, Math.min(etat.t, T)), fini = tc >= T;
+  curseurs = [];
+
+  const ct = document.getElementById("curseur-temps");
+  ct.max = T; ct.value = tc; ct.setAttribute("aria-valuetext", fini ? "fin de la journée" : heure(J, tc));
+  document.getElementById("horloge").textContent = fini ? "Fin de la journée" : heure(J, tc);
+  majBouton();
+
+  document.getElementById("role-jour").textContent =
+    `Graine ${J.graine}, ${dateFr(J.date)}. ${(POURQUOI[J.role] || POURQUOI.choisie)(S.choix_selon ? nomCourt(S.choix_selon) : "l'agent")}`;
+
+  // bilan
+  document.getElementById("bilan-titre").textContent = fini ? "Sur toute la journée" : "Jusqu'à " + heure(J, tc);
+  const corps = document.getElementById("bilan-corps"); vider(corps);
+  S.methodes.map(m => m.id).filter(id => J.methodes[id]).forEach(id => {
+    const c = id === mid ? COUL.choisi : id === ref ? COUL.reference : "transparent";
+    const b = bilan(J, J.methodes[id], tc), tr = document.createElement("tr");
+    if (id === mid) tr.className = "choisi";
+    const th = document.createElement("th"); th.scope = "row";
+    const k = document.createElement("span"); k.className = "cle"; k.style.borderColor = c;
+    th.append(k, nomMethode(id)); tr.appendChild(th);
+    [nb(b.cout), nb(b.usure), nb(b.cout + b.usure), nb(b.manquant), String(b.sans), nb(b.revendu, 1), nb(b.haut, 1), nb(b.bas, 1)].forEach(v => {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    corps.appendChild(tr);
+  });
+
+  const sP = document.getElementById("svg-prix"), W = largeur(sP), x = echelle(0, T, MG.g, W - MG.d);
+  dessinerParking(J, M, tc, W);
+
+  // prix
+  vider(sP);
+  const H1 = 120; sP.setAttribute("viewBox", `0 0 ${W} ${H1}`);
+  const gp = graduations(Math.min(0, ...J.prix, ...J.prix_vente), Math.max(...J.prix, ...J.prix_vente), 3);
+  const yP = echelle(gp.val[0], gp.val[gp.val.length - 1], H1 - 26, 8);
+  gp.val.forEach(v => { el("line", { x1: MG.g, x2: W - MG.d, y1: yP(v), y2: yP(v), class: "grille" }, sP);
+    el("text", { x: MG.g - 8, y: yP(v) + 4, "text-anchor": "end" }, sP, nb(v, decimales(gp.pas))); });
+  el("path", { d: paliers(J.prix, x, yP), fill: "none", stroke: COUL.ink, "stroke-width": 2 }, sP);
+  el("line", { x1: MG.g, x2: W - MG.d, y1: H1 - 26, y2: H1 - 26, class: "axe" }, sP);
+  axeTemps(sP, J, x, H1 - 26);
+  maintenant(sP, x, tc, 4, H1 - 26, T);
+  curseurs.push({ svg: sP, y0: 4, y1: H1 - 26 });
+
+  // puissance : réalisée jusqu'à maintenant
+  const sW = document.getElementById("svg-puissance"); vider(sW);
+  const H2 = 250; sW.setAttribute("viewBox", `0 0 ${W} ${H2}`);
+  const pm = somme(M), pr = R ? somme(R) : [];
+  const haut = J.p_max.map((v, t) => v - J.base[t]), bas = J.p_min.map((v, t) => v - J.base[t]);
+  const serie = pm.concat(pr);
+  const g2 = graduations(Math.min(0, ...serie, ...bas.filter(v => v > Math.min(0, ...serie) - 25)),
+                         Math.max(Math.min(Math.max(...haut), Math.max(...serie) + 40), ...serie), 5);
+  const yLo = g2.val[0], yHi = g2.val[g2.val.length - 1], yW = echelle(yLo, yHi, H2 - 26, 8);
+  g2.val.forEach(v => { el("line", { x1: MG.g, x2: W - MG.d, y1: yW(v), y2: yW(v), class: v === 0 ? "axe" : "grille" }, sW);
+    el("text", { x: MG.g - 8, y: yW(v) + 4, "text-anchor": "end" }, sW, nb(v, 0)); });
+  const dans = vals => vals.map(v => (v > yHi || v < yLo ? null : v));
+  el("path", { d: paliers(dans(haut), x, yW), fill: "none", stroke: COUL.ink2, "stroke-width": 1.25 }, sW);
+  el("path", { d: paliers(dans(bas), x, yW), fill: "none", stroke: COUL.ink2, "stroke-width": 1.25 }, sW);
+  const jusqua = s => s.map((v, t) => (t < tc ? v : null));
+  if (R) el("path", { d: paliers(jusqua(pr), x, yW), fill: "none", stroke: COUL.reference, "stroke-width": 1.75 }, sW);
+  el("path", { d: paliers(jusqua(pm), x, yW), fill: "none", stroke: COUL.choisi, "stroke-width": 2.25 }, sW);
+  axeTemps(sW, J, x, H2 - 26);
+  maintenant(sW, x, tc, 6, H2 - 26, T);
+  curseurs.push({ svg: sW, y0: 6, y1: H2 - 26 });
+  const cp = document.getElementById("cles-puissance"); vider(cp);
+  const cle = (c, texte, fin) => {
+    const sp = document.createElement("span"), k = document.createElement("span");
+    k.className = "cle"; k.style.borderColor = c; if (fin) k.style.borderTopWidth = "1px";
+    if (texte.length > 40) sp.className = "long"; sp.append(k, texte); cp.appendChild(sp);
+  };
+  cle(COUL.choisi, nomMethode(mid));
+  if (R) cle(COUL.reference, nomMethode(ref));
+  cle(COUL.ink2, "limites du transformateur pour les bornes (après bâtiment et solaire)", true);
+
+  // voitures
+  const sV = document.getElementById("svg-vehicules"); vider(sV);
+  const V = M.vehicules, RH = 40, H3 = V.length * RH + 36;
+  sV.setAttribute("viewBox", `0 0 ${W} ${H3}`);
+  document.getElementById("titre-vehicules").textContent = fini
+    ? "Énergie de chaque voiture, de son arrivée à son départ"
+    : "Énergie de chaque voiture à " + heure(J, tc) + " ; trait vertical : son heure de départ (l'agent PPO la connaît)";
+  V.forEach((v, k) => {
+    const y0 = 4 + k * RH, yb = y0 + 6, hb = RH - 12, i = v.borne, E = M.E[i];
+    const yE = e => yb + hb - 3 - (e / 50) * (hb - 6);
+    const present = !fini && v.arrivee <= tc && tc <= v.depart, futur = !fini && v.arrivee > tc;
+    const g = el("g", { tabindex: futur ? -1 : 0, role: "img",
+      "aria-label": `Borne ${i + 1}, arrivée ${heure(J, v.arrivee)}, départ ${heure(J, v.depart + 1)}` }, sV);
+    el("rect", { x: 0, y: y0, width: W, height: RH, fill: "transparent" }, g);
+    el("text", { x: MG.g - 8, y: yb + hb / 2 + 4, "text-anchor": "end", opacity: futur ? 0.35 : 1 }, g, "B" + (i + 1));
+    if (futur) return;
+    const fin = present ? tc : v.depart + 1;
+    el("rect", { x: x(v.arrivee), y: yb, width: Math.max(2, x(fin) - x(v.arrivee)), height: hb, rx: 3, fill: COUL.bande }, g);
+    el("line", { x1: x(v.arrivee), x2: x(fin), y1: yE(v.cible), y2: yE(v.cible), stroke: COUL.axe, "stroke-width": 1 }, g);
+    let d = "M" + x(v.arrivee) + "," + yE(v.e_arr);
+    for (let t = v.arrivee; t < fin; t++) if (E[t] !== null) d += "L" + x(t + 1) + "," + yE(E[t]);
+    el("path", { d, fill: "none", stroke: COUL.choisi, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+    if (present) {
+      const eNow = tc > v.arrivee && E[tc - 1] !== null ? E[tc - 1] : v.e_arr;
+      el("line", { x1: x(v.depart + 1), x2: x(v.depart + 1), y1: yb - 2, y2: yb + hb + 2, stroke: COUL.ink, "stroke-width": 2 }, g);
+      el("circle", { cx: x(tc), cy: yE(eNow), r: 4, fill: COUL.choisi, stroke: "#fff", "stroke-width": 2 }, g);
+    } else if (v.manquant > SEUIL_SANS) {
+      el("circle", { cx: x(v.depart + 1), cy: yE(v.e_fin), r: 5, fill: COUL.critique, stroke: "#fff", "stroke-width": 2 }, g);
+      el("text", { x: x(v.depart + 1) + 9, y: yE(v.e_fin) + 4, class: "ink" }, g, "manque " + nb(v.manquant, 1) + " kWh");
+    }
+    g.addEventListener("pointerenter", ev => bulleVoiture(ev, J, v, present));
+    g.addEventListener("pointermove", placer);
+    g.addEventListener("pointerleave", cacher);
+    g.addEventListener("focus", () => { const b = g.getBoundingClientRect(); bulleVoiture({ clientX: b.left + b.width / 2, clientY: b.top }, J, v, present); });
+    g.addEventListener("blur", cacher);
+  });
+  el("line", { x1: MG.g, x2: W - MG.d, y1: H3 - 28, y2: H3 - 28, class: "axe" }, sV);
+  axeTemps(sV, J, x, H3 - 28);
+  maintenant(sV, x, tc, 0, H3 - 28, T);
+  const kv = document.getElementById("cle-vehicules"); vider(kv);
+  const ajouter = html => { const s = document.createElement("span"); s.innerHTML = html; kv.appendChild(s); };
+  ajouter(`<span class="cle" style="border-color:${COUL.choisi}"></span>énergie (0 à 50 kWh)`);
+  ajouter(`<span class="cle" style="border-color:${COUL.axe};border-top-width:1px"></span>énergie voulue`);
+  if (!fini) ajouter(`<span class="cle" style="width:2px;height:12px;border-top:0;border-left:2px solid ${COUL.ink}"></span>heure de départ`);
+  ajouter(`<span class="cle-pt" style="background:${COUL.critique}"></span>énergie non livrée au départ`);
+
+  // survol des graphiques de prix et de puissance
+  [sP, sW].forEach(s => {
+    s.onpointermove = ev => survolTemps(ev, s, J, x, { pm, pr, haut, bas, mid, ref, tc });
+    s.onpointerleave = () => { curseurs.forEach(c => { c.ligne.style.display = "none"; }); cacher(); };
+  });
+  curseurs.forEach(c => { c.ligne = el("line", { y1: c.y0, y2: c.y1, stroke: COUL.ink, "stroke-width": 1, opacity: 0.35, style: "display:none", "pointer-events": "none" }, c.svg); });
+
+  // conclusion de la journée
+  const tot = m => m.cout + m.usure_eur, nSans = V.filter(v => v.manquant > SEUIL_SANS).length;
+  let txt = `${dateFr(J.date)} (graine ${J.graine}), ${V.length} voitures. ${nomMethode(mid)} : ${nb(M.cout)} € d'électricité et ${nb(M.usure_eur)} € d'usure`;
+  if (R) {
+    const dlt = tot(M) - tot(R);
+    txt += `, soit ${nb(Math.abs(dlt))} € de ${dlt >= 0 ? "plus" : "moins"} que la référence (${nb(tot(R))} €)`;
+  }
+  txt += M.revendu > 0.5 ? `. Il revend ${nb(M.revendu, 0)} kWh. ` : ". ";
+  txt += nSans ? `${nSans === 1 ? "Une voiture part sans toute son énergie" : nSans + " voitures partent sans toute leur énergie"} (${nb(M.manquant, 1)} kWh en tout${R ? ", contre " + nb(R.manquant, 1) + " pour la référence" : ""}).`
+               : "Toutes les voitures partent avec l'énergie voulue.";
+  if (R && tot(M) < tot(R) && M.manquant > R.manquant + 0.5) {
+    let kwh = 0, eur = 0;
+    R.P.forEach(l => l.forEach((v, s) => { if (v > 0) { kwh += v * J.dt_h; eur += v * J.dt_h * J.prix[s]; } }));
+    if (kwh > 0) {
+      const pR = eur / kwh, manque = M.manquant - R.manquant, valeur = manque * pR, eco = tot(R) - tot(M);
+      txt += ` Acheter les ${nb(manque, 1)} kWh non livrés en plus au prix moyen payé par la référence (${nb(pR)} €/kWh) coûterait environ ${nb(valeur, 0)} €`
+           + (valeur >= eco ? `, plus que les ${nb(eco)} € d'économie : la journée n'est pas vraiment moins chère.` : ` : il resterait environ ${nb(eco - valeur)} € d'économie.`);
+    }
+  }
+  document.getElementById("legende").textContent = txt;
+  const prixBat = S.prix_kwh_batterie ?? 120, finVie = S.fin_de_vie ?? 0.2;
+  const revente = S.facteur_revente == null ? ""
+    : Number(S.facteur_revente) === 1 ? " (l'énergie revendue est payée au prix d'achat)"
+    : ` (l'énergie revendue est payée ${nb(Number(S.facteur_revente), 1)} fois le prix d'achat)`;
+  document.getElementById("note-usure").textContent =
+    `Usure : le modèle de dégradation d'EV2Gym donne la capacité perdue par chaque batterie (vieillissement calendaire et cyclage). ` +
+    `Nous la convertissons en euros en supposant une batterie à ${prixBat} €/kWh, hors d'usage après ${Math.round(finVie * 100)} % de capacité perdue ; ` +
+    `dans ce tableau, elle est comptée au départ de la voiture. Énergie non livrée : énergie demandée qui manque à la voiture quand elle part. ` +
+    `Sous la limite basse : le solaire renvoie vers le réseau plus que le transformateur ne l'autorise, et les voitures n'ont pas absorbé ce surplus en chargeant. La couche empêche la revente d'y contribuer, mais ne force jamais les voitures à charger. ` +
+    `Scénario : ${S.nom}${revente}.`;
+}
+
+// ---------- parking vu de haut ----------
+function dessinerParking(J, M, tc, W) {
+  const s = document.getElementById("svg-parking"); vider(s);
+  const n = M.P.length, etroit = W < 640, parLigne = etroit ? 5 : n, rangs = Math.ceil(n / parLigne);
+  const HR = 124, x0 = etroit ? 8 : MG.g, sw = (W - x0 - MG.d) / parLigne, fini = tc >= J.T;
+  s.setAttribute("viewBox", `0 0 ${W} ${rangs * HR + 6}`);
+  for (let i = 0; i < n; i++) {
+    const gx = x0 + (i % parLigne) * sw, gy = 4 + Math.floor(i / parLigne) * HR;
+    el("line", { x1: gx, x2: gx, y1: gy, y2: gy + 100, class: "axe" }, s);
+    if (i % parLigne === parLigne - 1 || i === n - 1) el("line", { x1: gx + sw, x2: gx + sw, y1: gy, y2: gy + 100, class: "axe" }, s);
+    el("text", { x: gx + sw / 2, y: gy + 117, "text-anchor": "middle" }, s, "B" + (i + 1));
+    const cw = Math.min(sw * 0.62, 64), cx = gx + (sw - cw) / 2, cy = gy + 6, ch = 58;
+    const v = fini ? null : M.vehicules.find(w => w.borne === i && w.arrivee <= tc && tc <= w.depart);
+    if (v) {
+      const E = M.E[i], eNow = tc > v.arrivee && E[tc - 1] !== null ? E[tc - 1] : v.e_arr;
+      const p = M.P[i][tc] || 0, c = p > 0.05 ? COUL.choisi : p < -0.05 ? COUL.revente : COUL.ink2;
+      const niv = (eNow / 50) * (ch - 4);
+      el("rect", { x: cx, y: cy, width: cw, height: ch, rx: 9, fill: "#fff", stroke: COUL.axe }, s);
+      el("rect", { x: cx + 2, y: cy + ch - 2 - niv, width: cw - 4, height: niv, rx: 7, fill: c, opacity: 0.18 }, s);
+      el("line", { x1: cx + 4, x2: cx + cw - 4, y1: cy + ch - 2 - niv, y2: cy + ch - 2 - niv, stroke: c, "stroke-width": 2 }, s);
+      const yc = cy + ch - 2 - (v.cible / 50) * (ch - 4);
+      el("line", { x1: cx + 2, x2: cx + cw - 2, y1: yc, y2: yc, stroke: COUL.ink2, "stroke-width": 1 }, s);
+      el("text", { x: gx + sw / 2, y: gy + 80, "text-anchor": "middle", class: "ink", "font-weight": 600, "font-size": 13 }, s, nb(eNow, 0) + " kWh");
+      el("text", { x: gx + sw / 2, y: gy + 95, "text-anchor": "middle", "font-size": 12 }, s,
+         (p > 0.05 ? "+" : p < -0.05 ? "−" : "") + nb(Math.abs(p), 0) + " kW");
+    } else if (!fini) {
+      const w = M.vehicules.find(u => u.borne === i && u.depart < tc && u.depart >= tc - 4 && u.manquant > SEUIL_SANS);
+      if (w) {
+        el("rect", { x: cx, y: cy, width: cw, height: ch, rx: 9, fill: "none", stroke: COUL.critique, "stroke-width": 1.5 }, s);
+        el("text", { x: gx + sw / 2, y: gy + 80, "text-anchor": "middle", class: "ink", "font-size": 12 }, s, "partie, manque");
+        el("text", { x: gx + sw / 2, y: gy + 95, "text-anchor": "middle", class: "ink", "font-size": 12 }, s, nb(w.manquant, 0) + " kWh");
+      }
+    }
+  }
+  if (fini) el("text", { x: W / 2, y: 52, "text-anchor": "middle", class: "ink", "font-size": 14 }, s,
+               etat.dejaJoue ? "Toutes les voitures sont parties." : "Le parking est vide en fin de journée : appuyez sur « Rejouer la journée ».");
+}
+
+// ---------- bulles ----------
+const bulle = document.getElementById("bulle"), figJ = document.getElementById("fig-jour");
+function placer(ev) {
+  const r = figJ.getBoundingClientRect(), bw = bulle.offsetWidth, bh = bulle.offsetHeight;
+  let lx = ev.clientX - r.left + 14, ly = ev.clientY - r.top + 14;
+  if (lx + bw > r.width) lx = ev.clientX - r.left - bw - 14;
+  if (ly + bh > r.height) ly = ev.clientY - r.top - bh - 14;
+  bulle.style.left = Math.max(0, lx) + "px"; bulle.style.top = Math.max(0, ly) + "px";
+}
+function cacher() { bulle.style.display = "none"; }
+function ligne(cle, nom, val) {
+  const l = document.createElement("div"); l.className = "l";
+  const a = document.createElement("span");
+  if (cle) { const k = document.createElement("span"); k.className = "cle"; k.style.borderColor = cle; a.appendChild(k); }
+  a.append(nom);
+  const b = document.createElement("b"); b.textContent = val;
+  l.append(a, b); bulle.appendChild(l);
+}
+function titre(t) { vider(bulle); const d = document.createElement("div"); d.className = "t"; d.textContent = t; bulle.appendChild(d); }
+function survolTemps(ev, s, J, x, D) {
+  const pt = s.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const t = Math.min(J.T - 1, Math.max(0, Math.floor(x.inv(pt.matrixTransform(s.getScreenCTM().inverse()).x))));
+  curseurs.forEach(c => { c.ligne.style.display = ""; c.ligne.setAttribute("x1", x(t + 0.5)); c.ligne.setAttribute("x2", x(t + 0.5)); });
+  titre(heure(J, t) + " à " + heure(J, t + 1));
+  ligne(null, "Prix", nb(J.prix[t], 3) + " €/kWh");
+  if (t < D.tc) {
+    ligne(COUL.choisi, nomMethode(D.mid), nb(D.pm[t], 1) + " kW");
+    if (D.ref) ligne(COUL.reference, nomMethode(D.ref), nb(D.pr[t], 1) + " kW");
+  }
+  ligne(COUL.ink2, "Limites pour les bornes", nb(D.bas[t], 0) + " à " + nb(D.haut[t], 0) + " kW");
+  bulle.style.display = "block"; placer(ev);
+}
+function bulleVoiture(ev, J, v, present) {
+  titre("Borne " + (v.borne + 1));
+  ligne(null, "Arrivée", heure(J, v.arrivee));
+  ligne(null, "Départ", heure(J, v.depart + 1));
+  ligne(null, "Énergie à l'arrivée", nb(v.e_arr, 1) + " kWh");
+  ligne(null, "Énergie voulue", nb(v.cible, 1) + " kWh");
+  if (!present) {
+    ligne(null, "Énergie au départ", nb(v.e_fin, 1) + " kWh");
+    if (v.manquant > 0.05) ligne(COUL.critique, "Non livrée", nb(v.manquant, 1) + " kWh");
+    ligne(null, "Usure de la batterie", nb(v.usure_eur, 2) + " €");
+  }
+  bulle.style.display = "block"; placer(ev);
+}
+
+// ---------- démarrage ----------
+document.getElementById("btn-lecture").addEventListener("click", () => { if (etat.minuterie) pause(); else jouer(); });
+document.getElementById("curseur-temps").addEventListener("input", ev => { pause(); etat.dejaJoue = true; etat.t = Number(ev.target.value); dessiner(); });
+const mouvementReduit = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!mouvementReduit && "IntersectionObserver" in window && !/[?&]statique/.test(location.search)) {
+  const obs = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting) && !etat.dejaJoue) { obs.disconnect(); jouer(); } }, { threshold: 0.35 });
+  obs.observe(document.querySelector(".planche"));
+}
+majCommandes();
+dessiner();
+let attente; window.addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(dessiner, 150); });
+})();
+</script>
+</body>
+</html>
