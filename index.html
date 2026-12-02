@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-t="titre">Recharge V2G et usure des batteries : une journée rejouée</title>
-<meta name="description" data-t-content="description" content="Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.">
+<meta name="description" data-t-content="description" content="Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : un agent PPO, notre MPC et sa copie apprise, avec l'usure des batteries, comparés à la charge au plus vite.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -87,7 +87,10 @@ svg .ink { fill: var(--ink); }
 .vide { padding: 2rem 0; color: var(--ink-2); }
 .ligne-haut { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem 2rem; }
 .ligne-haut .groupe { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; }
-@media (max-width: 640px) { .langue { order: -1; margin-left: auto; } }
+.haut-droite { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 1.25rem; }
+.lien-code { font: 500 0.95rem/1.3 var(--cond); color: var(--focus); text-underline-offset: 3px; }
+.lien-code:hover { color: var(--ink); }
+@media (max-width: 640px) { .haut-droite { order: -1; margin-left: auto; } }
 .role-jour { margin: -0.25rem 0 1rem; font-size: 0.95rem; color: var(--ink-2); max-width: 52rem; }
 
 @media (max-width: 640px) { header { padding-top: 2rem; } }
@@ -115,10 +118,13 @@ svg .ink { fill: var(--ink); }
                 <div class="seg" id="ctl-jour"></div>
               </fieldset>
             </div>
-            <fieldset class="langue">
-              <legend class="sr" data-t="langue">Langue</legend>
-              <div class="seg petit" id="ctl-langue"></div>
-            </fieldset>
+            <div class="haut-droite">
+              <a class="lien-code" href="https://github.com/snkarmam/EV2Gym" target="_blank" rel="noopener" data-t="lienCode">Code du projet sur GitHub</a>
+              <fieldset class="langue">
+                <legend class="sr" data-t="langue">Langue</legend>
+                <div class="seg petit" id="ctl-langue"></div>
+              </fieldset>
+            </div>
           </div>
           <fieldset>
             <legend data-t="methode">Méthode</legend>
@@ -179,19 +185,262 @@ svg .ink { fill: var(--ink); }
   </div>
 </section>
 
+<section aria-label="Horizon de planification du MPC" data-th-aria="section">
+  <div class="planche">
+    <div class="large">
+      <h2 style="font:700 1.6rem/1.15 var(--sans);margin:0 0 0.4rem" data-th="titre">Jusqu'où faut-il planifier ?</h2>
+      <p style="margin:0 0 1rem;max-width:48rem" data-th="intro">Notre MPC décide toutes les 15 minutes en regardant devant lui sur un horizon choisi. Choisissez cet horizon : le tableau compare notre MPC à la charge au plus vite en moyenne sur cinq journées de test chargées, et le graphique rejoue l'une d'elles (graine 2007).</p>
+
+      <div class="commandes" role="group" aria-label="Réglages de l'horizon" data-th-aria="reglages">
+        <fieldset>
+          <legend data-th="horizon">Horizon de planification du MPC</legend>
+          <div class="seg" id="hz-horizon"></div>
+        </fieldset>
+      </div>
+
+      <div class="defile">
+        <table class="bilan" aria-label="Comparaison des deux méthodes" data-th-aria="tableau">
+          <thead><tr>
+            <th scope="col" id="hz-titre">Méthode</th>
+            <th scope="col" data-th="colManquant">Énergie non livrée (kWh)</th>
+            <th scope="col" data-th="colSans">Voitures parties sans leur énergie (plus de 0,5 kWh manquant)</th>
+            <th scope="col" data-th="colElec">Électricité (€)</th>
+            <th scope="col" data-th="colRevendu">Énergie revendue (kWh)</th>
+            <th scope="col" data-th="colHaut">Au-dessus de la limite du transformateur (kWh)</th>
+          </tr></thead>
+          <tbody id="hz-corps"></tbody>
+        </table>
+      </div>
+
+      <div class="fig" id="hz-fig">
+        <p class="fig-titre" data-th="titreFig">Une journée rejouée (graine 2007) : puissance totale des bornes (kW) ; positive en charge, négative en revente</p>
+        <div class="cles" id="hz-cles-jour"></div>
+        <svg id="hz-puissance" role="img" aria-label="Puissance totale des bornes au cours de la journée" data-th-aria="ariaFig"></svg>
+        <div class="bulle" id="hz-bulle" role="status"></div>
+      </div>
+      <p class="legende-fig" id="hz-legende"></p>
+      <p class="legende-fig" style="color:var(--ink-2);font-size:0.9rem" data-th="note">Données : moyenne de cinq journées de test chargées (graines 2007, 2012, 2020, 2047 et 2062), à partir des trajectoires pas à pas de notre évaluation. L'usure des batteries n'est pas incluse dans cette section. Énergie non livrée : énergie qui manque pour atteindre 50 kWh au départ de la voiture.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+window.Langue = (function () {
+  const q = (location.search.match(/[?&]lang=(fr|en)\b/) || [])[1];
+  let L = q;
+  if (!L) { try { const m = localStorage.getItem("site_v2g_langue"); if (m === "fr" || m === "en") L = m; } catch (e) {} }
+  if (!L) L = /^fr/i.test(navigator.language || "") ? "fr" : "en";
+  document.documentElement.lang = L;
+  const ecouteurs = [];
+  return {
+    get actuelle() { return L; },
+    ecouter(fn) { ecouteurs.push(fn); },
+    changer(v) {
+      if (v === L) return;
+      L = v; document.documentElement.lang = L;
+      try { localStorage.setItem("site_v2g_langue", L); } catch (e) {}
+      try { const u = new URL(location.href); u.searchParams.set("lang", L); history.replaceState(null, "", u); } catch (e) {}
+      ecouteurs.forEach(fn => fn(L));
+    },
+  };
+})();
+</script>
+
+<script src="donnees/horizons.js"></script>
+<script>
+"use strict";
+(function () {
+const D = window.HORIZONS;
+if (!D) return;
+const TH = {
+  fr: {
+    section: "Horizon de planification du MPC", reglages: "Réglages de l'horizon", tableau: "Comparaison des deux méthodes",
+    titre: "Jusqu'où faut-il planifier ?",
+    intro: "Notre MPC décide toutes les 15 minutes en regardant devant lui sur un horizon choisi. Choisissez cet horizon : le tableau compare notre MPC à la charge au plus vite en moyenne sur cinq journées de test chargées, et le graphique rejoue l'une d'elles (graine 2007).",
+    horizon: "Horizon de planification du MPC",
+    colManquant: "Énergie non livrée (kWh)", colSans: "Voitures parties sans leur énergie (plus de 0,5 kWh manquant)",
+    colElec: "Électricité (€)", colRevendu: "Énergie revendue (kWh)", colHaut: "Au-dessus de la limite du transformateur (kWh)",
+    titreFig: "Une journée rejouée (graine 2007) : puissance totale des bornes (kW) ; positive en charge, négative en revente",
+    ariaFig: "Puissance totale des bornes au cours de la journée",
+    note: "Données : moyenne de cinq journées de test chargées (graines 2007, 2012, 2020, 2047 et 2062), à partir des trajectoires pas à pas de notre évaluation. L'usure des batteries n'est pas incluse dans cette section. Énergie non livrée : énergie qui manque pour atteindre 50 kWh au départ de la voiture.",
+    locale: "fr-CA", eur: s => s + " €",
+    horizons: { h1: "15 min", h6: "1 h 30", h12: "3 h", h25: "6 h 15" },
+    moyenne: "Moyenne par journée", mpc: h => "MPC avec usure, horizon " + h, afap: "Charge au plus vite",
+    heureAxe: h => h.replace(":00", " h"), prix: "Prix", place: "Place sous la limite",
+    clePlace: "place laissée par le bâtiment et le solaire sous la limite du transformateur",
+    legende: (h, m, a, manque, livre, depA, depM, court) =>
+      `En moyenne sur les cinq journées, avec un horizon de ${h}, le MPC paie ${m} d'électricité contre ${a} pour la charge au plus vite` +
+      (livre ? " et livre toute l'énergie demandée." : `, mais laisse ${manque} kWh non livrés au départ des voitures.`) +
+      (depA === null ? "" : ` La charge au plus vite dépasse la limite du transformateur de ${depA} kWh ; le MPC de ${depM} kWh.`) +
+      (court ? " Un horizon court rend la journée bon marché en ne chargeant pas assez : il ne voit pas venir les départs." : ""),
+  },
+  en: {
+    section: "MPC planning horizon", reglages: "Horizon settings", tableau: "Comparison of the two methods",
+    titre: "How far ahead should we plan?",
+    intro: "Every 15 minutes, our MPC decides by looking ahead over a chosen horizon. Choose that horizon: the table compares our MPC with charging as fast as possible, averaged over five busy test days, and the chart replays one of them (seed 2007).",
+    horizon: "MPC planning horizon",
+    colManquant: "Energy not delivered (kWh)", colSans: "Cars leaving without their energy (more than 0.5 kWh missing)",
+    colElec: "Electricity (€)", colRevendu: "Energy sold back (kWh)", colHaut: "Above the transformer limit (kWh)",
+    titreFig: "One day replayed (seed 2007): total charger power (kW); positive when charging, negative when selling back",
+    ariaFig: "Total charger power over the day",
+    note: "Data: average of five busy test days (seeds 2007, 2012, 2020, 2047 and 2062), from the step-by-step trajectories of our evaluation. Battery wear is not included in this section. Energy not delivered: energy missing to reach 50 kWh when the car leaves.",
+    locale: "en-CA", eur: s => (s.startsWith("−") ? "−€" + s.slice(1) : "€" + s),
+    horizons: { h1: "15 min", h6: "1 h 30 min", h12: "3 h", h25: "6 h 15 min" },
+    moyenne: "Average per day", mpc: h => "MPC with wear, " + h + " horizon", afap: "Charge as fast as possible",
+    heureAxe: h => h, prix: "Price", place: "Room under the limit",
+    clePlace: "room left under the transformer limit by the building and solar",
+    legende: (h, m, a, manque, livre, depA, depM, court) =>
+      `On average over the five days, with a ${h} horizon, the MPC pays ${m} for electricity against ${a} for charging as fast as possible` +
+      (livre ? " and delivers all the requested energy." : `, but leaves ${manque} kWh undelivered when the cars leave.`) +
+      (depA === null ? "" : ` Charging as fast as possible goes over the transformer limit by ${depA} kWh; the MPC by ${depM} kWh.`) +
+      (court ? " A short horizon makes the day cheap by not charging enough: it does not see the departures coming." : ""),
+  },
+};
+let tx = TH[window.Langue.actuelle];
+function textesFixes() {
+  document.querySelectorAll("[data-th]").forEach(e => { e.textContent = tx[e.dataset.th]; });
+  document.querySelectorAll("[data-th-aria]").forEach(e => { e.setAttribute("aria-label", tx[e.dataset.thAria]); });
+}
+const NS = "http://www.w3.org/2000/svg";
+const C = { mpc: "#257de0", mpcPale: "#a9cbf2", afap: "#f47230", ink: "#17212b", ink2: "#5a6570", axe: "#c2c8cd", grille: "#e3e7ea" };
+const H = ["h1", "h6", "h12", "h25"];
+const nomH = id => tx.horizons[id] || "";
+const etat = { h: "h25" };
+
+function nb(v, d = 1) {
+  if (v === null || v === undefined || !isFinite(v)) return "–";
+  const s = Math.abs(v).toLocaleString(tx.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return (v < 0 && Number(Math.abs(v).toFixed(d)) !== 0 ? "−" : "") + s;
+}
+const eur = (v, d = 2) => tx.eur(nb(v, d));
+function el(tag, a, p, txt) { const e = document.createElementNS(NS, tag); for (const k in a || {}) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; if (p) p.appendChild(e); return e; }
+function vider(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+function echelle(d0, d1, r0, r1) { const k = (r1 - r0) / (d1 - d0 || 1); const f = v => r0 + (v - d0) * k; f.inv = p => d0 + (p - r0) / k; return f; }
+function grad(lo, hi, n = 4) {
+  const p0 = (hi - lo) / n || 1, p = Math.pow(10, Math.floor(Math.log10(p0))), m = p0 / p;
+  const pas = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, out = [];
+  for (let v = Math.floor(lo / pas) * pas; v <= Math.ceil(hi / pas) * pas + pas * 1e-6; v += pas) out.push(Math.abs(v) < pas * 1e-9 ? 0 : v);
+  return out;
+}
+const largeur = s => Math.max(300, s.parentNode.clientWidth);
+
+// moyenne des 5 journées ou valeur d'une journée
+function stats(mid) {
+  const js = D.journees;
+  const moy = k => js.reduce((a, j) => a + j.methodes[mid][k], 0) / js.length;
+  return { manquant: moy("manquant"), sans: moy("sans"), electricite: moy("electricite"), revendu: moy("revendu"), surcharge: moy("surcharge") };
+}
+
+function boutons(id, options, actif, clic) {
+  const c = document.getElementById(id); vider(c);
+  options.forEach(([v, t]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.setAttribute("aria-pressed", String(String(v) === String(actif)));
+    b.addEventListener("click", () => clic(v)); c.appendChild(b);
+  });
+}
+function commandes() {
+  boutons("hz-horizon", H.map(h => [h, nomH(h)]), etat.h, v => { etat.h = v; tout(); });
+}
+
+// ----- tableau -----
+function tableau() {
+  const corps = document.getElementById("hz-corps"); vider(corps);
+  const moy = true;
+  document.getElementById("hz-titre").textContent = tx.moyenne;
+  [[tx.mpc(nomH(etat.h)), etat.h, C.mpc, true], [tx.afap, "afap", C.afap, false]].forEach(([nom, mid, c, gras]) => {
+    const s = stats(mid), tr = document.createElement("tr");
+    const th = document.createElement("th"); th.scope = "row";
+    const k = document.createElement("span"); k.className = "cle"; k.style.borderColor = c;
+    th.append(k, nom); if (gras) th.style.fontWeight = "600"; tr.appendChild(th);
+    [nb(s.manquant), moy ? nb(s.sans, 1) : String(Math.round(s.sans)), nb(s.electricite, 2), nb(s.revendu), nb(s.surcharge)].forEach(v => {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    corps.appendChild(tr);
+  });
+}
+
+// ----- barres selon l'horizon -----
+const bulle = document.getElementById("hz-bulle"), fig = document.getElementById("hz-fig");
+function placer(ev) {
+  const r = fig.getBoundingClientRect(), bw = bulle.offsetWidth, bh = bulle.offsetHeight;
+  let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
+  if (x + bw > r.width) x = ev.clientX - r.left - bw - 14;
+  if (y + bh > r.height) y = ev.clientY - r.top - bh - 14;
+  bulle.style.left = Math.max(0, x) + "px"; bulle.style.top = Math.max(0, y) + "px";
+}
+function montrer(ev, lignes) {
+  vider(bulle);
+  lignes.forEach(([t, v], i) => { const d = document.createElement("div"); d.className = i ? "l" : "t";
+    if (i) { const a = document.createElement("span"); a.textContent = t; const b = document.createElement("b"); b.textContent = v; d.append(a, b); } else d.textContent = t;
+    bulle.appendChild(d); });
+  bulle.style.display = "block"; placer(ev);
+}
+function cacher() { bulle.style.display = "none"; }
+
+// ----- puissance au cours de la journée -----
+function journee() {
+  const J = D.journees.find(j => j.graine === 2007), T = J.prix.length;
+  const s = document.getElementById("hz-puissance"); vider(s);
+  const W = largeur(s), Ht = 260, g = 52, d = 16, bas = 26;
+  s.setAttribute("viewBox", `0 0 ${W} ${Ht}`);
+  const x = echelle(0, T, g, W - d);
+  const m = J.methodes[etat.h].flotte, a = J.methodes.afap.flotte, place = J.limite.map((v, t) => v - J.base[t]);
+  const lo = Math.min(0, ...m, ...a), hi = Math.max(...m, ...a, Math.min(Math.max(...place), Math.max(...m, ...a) + 30));
+  const t = grad(lo, hi, 5), y = echelle(t[0], t[t.length - 1], Ht - bas, 8);
+  t.forEach(v => { el("line", { x1: g, x2: W - d, y1: y(v), y2: y(v), stroke: v === 0 ? C.axe : C.grille }, s);
+    el("text", { x: g - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 12, fill: C.ink2 }, s, nb(v, 0)); });
+  const pal = vals => vals.reduce((p, v, k) => (v > t[t.length - 1] ? p : p + (p ? "L" : "M") + x(k) + "," + y(v) + "L" + x(k + 1) + "," + y(v)), "");
+  el("path", { d: pal(place), fill: "none", stroke: C.ink2, "stroke-width": 1.25 }, s);
+  el("path", { d: pal(a), fill: "none", stroke: C.afap, "stroke-width": 1.75 }, s);
+  el("path", { d: pal(m), fill: "none", stroke: C.mpc, "stroke-width": 2.25 }, s);
+  J.heures.forEach((h, k) => { if (/^(0[69]|1[258]|2[14]):00$/.test(h) || h === "00:00") {
+    el("line", { x1: x(k), x2: x(k), y1: Ht - bas, y2: Ht - bas + 4, stroke: C.axe }, s);
+    el("text", { x: x(k), y: Ht - bas + 17, "text-anchor": "middle", "font-size": 12, fill: C.ink2 }, s, tx.heureAxe(h)); } });
+  const curseur = el("line", { y1: 8, y2: Ht - bas, stroke: C.ink, opacity: 0.35, style: "display:none", "pointer-events": "none" }, s);
+  s.onpointermove = ev => {
+    const pt = s.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const k = Math.min(T - 1, Math.max(0, Math.floor(x.inv(pt.matrixTransform(s.getScreenCTM().inverse()).x))));
+    curseur.style.display = ""; curseur.setAttribute("x1", x(k + 0.5)); curseur.setAttribute("x2", x(k + 0.5));
+    montrer(ev, [[J.heures[k]], [tx.prix, nb(J.prix[k], 3) + " €/kWh"], ["MPC " + nomH(etat.h), nb(m[k]) + " kW"], [tx.afap, nb(a[k]) + " kW"], [tx.place, nb(place[k], 0) + " kW"]]);
+  };
+  s.onpointerleave = () => { curseur.style.display = "none"; cacher(); };
+  const cl = document.getElementById("hz-cles-jour"); vider(cl);
+  [[C.mpc, tx.mpc(nomH(etat.h))], [C.afap, tx.afap], [C.ink2, tx.clePlace]].forEach(([c, txt]) => {
+    const sp = document.createElement("span"), k = document.createElement("span"); k.className = "cle"; k.style.borderColor = c;
+    if (txt.length > 40) sp.className = "long"; sp.append(k, txt); cl.appendChild(sp); });
+}
+
+function legende() {
+  const m = stats(etat.h), a = stats("afap");
+  document.getElementById("hz-legende").textContent = tx.legende(nomH(etat.h), eur(m.electricite), eur(a.electricite),
+    nb(m.manquant), m.manquant <= 0.5, a.surcharge > 0.05 ? nb(a.surcharge) : null, nb(m.surcharge), etat.h !== "h25");
+
+}
+
+function tout() { commandes(); tableau(); journee(); legende(); }
+textesFixes();
+tout();
+window.Langue.ecouter(L => { tx = TH[L]; textesFixes(); tout(); });
+let att; window.addEventListener("resize", () => { clearTimeout(att); att = setTimeout(tout, 150); });
+})();
+</script>
+
 <!-- Un fichier par scénario, écrit par animation_rl.py ; en ajouter un = une ligne de plus. -->
 <script src="donnees/projet.js"></script>
 <script src="donnees/mpc.js"></script>
+<script src="donnees/amortized.js"></script>
 <script>
 "use strict";
 (function () {
 const TEXTES = {
   fr: {
     titre: "Recharge V2G et usure des batteries : une journée rejouée",
-    description: "Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.",
+    description: "Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : un agent PPO, notre MPC et sa copie apprise, avec l'usure des batteries, comparés à la charge au plus vite.",
     section: "Une journée rejouée pas à pas", reglages: "Réglages",
     sansDonnees: "Aucune donnée : lancez <code>python animation_rl.py</code> dans le dossier d'EV2Gym, qui écrit <code>donnees/projet.js</code> dans ce dossier.",
-    scenario: "Scénario", journee: "Journée de test", methode: "Méthode", langue: "Langue",
+    scenario: "Scénario", journee: "Journée de test", methode: "Méthode", langue: "Langue", lienCode: "Code du projet sur GitHub",
     heureJournee: "Heure de la journée", vitesse: "Vitesse de lecture",
     ariaParking: "Le parking vu de haut : énergie de chaque voiture et puissance de sa borne",
     bilan: "Bilan", colElec: "Électricité (€)", colUsure: "Usure des batteries (€)", colTotal: "Coût total (€)",
@@ -215,6 +464,8 @@ const TEXTES = {
     agent: "l'agent",
     graine: (g, d) => `Graine ${g}, ${d}. `, infoJour: (d, g) => `${d} (graine ${g})`,
     methodes: {},
+    boutonsMethodes: { reference: "Au plus vite", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "MPC souple (nous)",
+                       empc_natif: "MPC natif d'EV2Gym", reseau_securite: "Copie apprise du MPC (nous)", reseau_seul: "Copie sans couche" },
     scenarioNom: n => n,
     rejouer: "Rejouer la journée", pause: "Pause", reprendre: "Reprendre",
     finJournee: "Fin de la journée", finJourneeAria: "fin de la journée",
@@ -250,10 +501,10 @@ const TEXTES = {
   },
   en: {
     titre: "V2G charging and battery wear: one day replayed",
-    description: "Animation of one day of charging and selling back (V2G) in EV2Gym 2.0: two PPO agents with battery wear in their reward (with and without resale), compared with charging as fast as possible.",
+    description: "Animation of one day of charging and selling back (V2G) in EV2Gym 2.0: a PPO agent, our MPC and its learned copy, with battery wear, compared with charging as fast as possible.",
     section: "One day replayed step by step", reglages: "Settings",
     sansDonnees: "No data: run <code>python animation_rl.py</code> in the EV2Gym folder; it writes <code>donnees/projet.js</code> into this folder.",
-    scenario: "Scenario", journee: "Test day", methode: "Method", langue: "Language",
+    scenario: "Scenario", journee: "Test day", methode: "Method", langue: "Language", lienCode: "Project code on GitHub",
     heureJournee: "Time of day", vitesse: "Playback speed",
     ariaParking: "The car park from above: each car's energy and its charger's power",
     bilan: "Summary", colElec: "Electricity (€)", colUsure: "Battery wear (€)", colTotal: "Total cost (€)",
@@ -279,7 +530,11 @@ const TEXTES = {
     methodes: { reference: "Charge as fast as possible + transformer layer", v3: "PPO v3 with layer, dense wear",
                 g2v: "PPO G2V (no resale)" },
     methodesParNom: { "MPC souple avec usure (nous)": "Soft MPC with wear (ours)",
-                      "MPC natif d'EV2Gym (voit l'avenir)": "EV2Gym's native MPC (sees the future)" },
+                      "MPC natif d'EV2Gym (voit l'avenir)": "EV2Gym's native MPC (sees the future)",
+                      "Copie apprise du MPC + couche de sécurité (nous)": "Learned copy of the MPC + safety layer (ours)",
+                      "Copie apprise du MPC, sans couche": "Learned copy of the MPC, no safety layer" },
+    boutonsMethodes: { reference: "As fast as possible", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "Soft MPC (ours)",
+                       empc_natif: "EV2Gym's native MPC", reseau_securite: "Learned MPC copy (ours)", reseau_seul: "Copy, no layer" },
     scenarioNom: n => n.replace(/^Revente ×(\d+),(\d+)$/, "Resale ×$1.$2"),
     rejouer: "Replay the day", pause: "Pause", reprendre: "Resume",
     finJournee: "End of the day", finJourneeAria: "end of the day",
@@ -315,23 +570,23 @@ const TEXTES = {
   },
 };
 const LANGUES = [["fr", "Français"], ["en", "English"]];
-function langueInitiale() {
-  const q = (location.search.match(/[?&]lang=(fr|en)\b/) || [])[1];
-  if (q) return q;
-  try { const m = localStorage.getItem("site_v2g_langue"); if (m === "fr" || m === "en") return m; } catch (e) {}
-  return /^fr/i.test(navigator.language || "") ? "fr" : "en";
-}
-let L = langueInitiale(), t = TEXTES[L];
+let L = window.Langue.actuelle, t = TEXTES[L];
 function textesFixes() {
-  document.documentElement.lang = L;
   document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t[e.dataset.t]; });
   document.querySelectorAll("[data-t-html]").forEach(e => { e.innerHTML = t[e.dataset.tHtml]; });
   document.querySelectorAll("[data-t-aria]").forEach(e => { e.setAttribute("aria-label", t[e.dataset.tAria]); });
   document.querySelectorAll("[data-t-content]").forEach(e => { e.setAttribute("content", t[e.dataset.tContent]); });
 }
 textesFixes();
+window.Langue.ecouter(v => { L = v; t = TEXTES[L]; textesFixes(); });
 
 const SC = window.SCENARIOS || [];
+// Méthodes cachées dans l'animation (leurs données restent dans les fichiers de donnees/).
+const MASQUEES = ["g2v", "reseau_seul"];
+SC.forEach(S => {
+  S.methodes = S.methodes.filter(m => !MASQUEES.includes(m.id));
+  S.journees.forEach(J => MASQUEES.forEach(id => { delete J.methodes[id]; }));
+});
 if (!SC.length) {
   document.getElementById("sans-donnees").hidden = false;
   document.getElementById("figure").hidden = true;
@@ -417,16 +672,11 @@ function majCommandes() {
   boutons(document.getElementById("ctl-jour"),
     scenario().journees.map((j, k) => [k, t.roles[j.role] || dateFr(j.date), t.infoJour(dateFr(j.date), j.graine)]),
     etat.jour, v => { pause(); etat.jour = v; etat.t = jour().T; majCommandes(); dessiner(); });
-  boutons(document.getElementById("ctl-methode"), scenario().methodes.map(m => [m.id, nomMethode(m.id)]), etat.methode,
+  boutons(document.getElementById("ctl-methode"), scenario().methodes.map(m => [m.id, t.boutonsMethodes[m.id] || nomMethode(m.id), nomMethode(m.id)]), etat.methode,
     v => { etat.methode = v; majCommandes(); dessiner(); });
   boutons(document.getElementById("ctl-vitesse"), VITESSES, etat.vitesse,
     v => { etat.vitesse = v; majCommandes(); if (etat.minuterie) { pause(); jouer(); } });
-  boutons(document.getElementById("ctl-langue"), LANGUES, L, v => {
-    L = v; t = TEXTES[L];
-    try { localStorage.setItem("site_v2g_langue", L); } catch (e) {}
-    try { const u = new URL(location.href); u.searchParams.set("lang", L); history.replaceState(null, "", u); } catch (e) {}
-    textesFixes(); majCommandes(); dessiner();
-  });
+  boutons(document.getElementById("ctl-langue"), LANGUES, L, v => window.Langue.changer(v));
 }
 
 // ---------- lecture ----------
@@ -734,6 +984,7 @@ if (!mouvementReduit && "IntersectionObserver" in window && !/[?&]statique/.test
   const obs = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting) && !etat.dejaJoue) { obs.disconnect(); jouer(); } }, { threshold: 0.35 });
   obs.observe(document.querySelector(".planche"));
 }
+window.Langue.ecouter(() => { majCommandes(); dessiner(); });
 majCommandes();
 dessiner();
 let attente; window.addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(dessiner, 150); });
