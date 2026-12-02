@@ -15,4 +15,4 @@ le plus. On peut aussi les donner : `python animation_rl.py 1000 1005`.
 Ajouter un scénario : changer la configuration (par exemple `discharge_price_factor: 1.2`), puis écrire un
 autre fichier (`-o ../site_v2g/donnees/revente12.js --nom "Revente ×1,2"`) et ajouter sa ligne
 `<script src="donnees/revente12.js"></script>` dans `index.html`. Les agents doivent avoir été entraînés et
-évalués dans cette configuration.
+évalués dans cette configuration. 
