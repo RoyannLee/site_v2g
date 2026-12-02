@@ -464,8 +464,8 @@ const TEXTES = {
     agent: "l'agent",
     graine: (g, d) => `Graine ${g}, ${d}. `, infoJour: (d, g) => `${d} (graine ${g})`,
     methodes: {},
-    boutonsMethodes: { reference: "Au plus vite", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "MPC souple (nous)",
-                       empc_natif: "MPC natif d'EV2Gym", reseau_securite: "Copie apprise du MPC (nous)", reseau_seul: "Copie sans couche" },
+    boutonsMethodes: { reference: "Au plus vite + couche transfo", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "MPC souple",
+                       empc_natif: "MPC natif d'EV2Gym", reseau_securite: "Copie apprise du MPC", reseau_seul: "Copie sans couche" },
     scenarioNom: n => n,
     rejouer: "Rejouer la journée", pause: "Pause", reprendre: "Reprendre",
     finJournee: "Fin de la journée", finJourneeAria: "fin de la journée",
@@ -533,8 +533,8 @@ const TEXTES = {
                       "MPC natif d'EV2Gym (voit l'avenir)": "EV2Gym's native MPC (sees the future)",
                       "Copie apprise du MPC + couche de sécurité (nous)": "Learned copy of the MPC + safety layer (ours)",
                       "Copie apprise du MPC, sans couche": "Learned copy of the MPC, no safety layer" },
-    boutonsMethodes: { reference: "As fast as possible", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "Soft MPC (ours)",
-                       empc_natif: "EV2Gym's native MPC", reseau_securite: "Learned MPC copy (ours)", reseau_seul: "Copy, no layer" },
+    boutonsMethodes: { reference: "As fast as possible + transformer layer", v3: "PPO v3", g2v: "PPO G2V", mpc_usure: "Soft MPC",
+                       empc_natif: "EV2Gym's native MPC", reseau_securite: "Learned MPC copy", reseau_seul: "Copy, no layer" },
     scenarioNom: n => n.replace(/^Revente ×(\d+),(\d+)$/, "Resale ×$1.$2"),
     rejouer: "Replay the day", pause: "Pause", reprendre: "Resume",
     finJournee: "End of the day", finJourneeAria: "end of the day",
@@ -643,7 +643,7 @@ const etat = { sc: 0, jour: 0, methode: null, t: null, minuterie: null, vitesse:
 const scenario = () => SC[etat.sc];
 const jour = () => scenario().journees[etat.jour];
 const nomMethode = id => { const m = scenario().methodes.find(u => u.id === id) || {};
-  return (L === "en" && m.nom_en) || t.methodes[id] || (t.methodesParNom || {})[m.nom] || m.nom || id; };
+  return ((L === "en" && m.nom_en) || t.methodes[id] || (t.methodesParNom || {})[m.nom] || m.nom || id).replace(/ \((nous|ours)\)/, ""); };
 const nomScenario = s => (L === "en" && s.nom_en) || t.scenarioNom(s.nom);
 const nomCourt = id => nomMethode(id).split(/ avec | with | \(/)[0];
 function methodeParDefaut() {
