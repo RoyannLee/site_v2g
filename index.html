@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recharge V2G et usure des batteries : une journée rejouée</title>
-<meta name="description" content="Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.">
+<title data-t="titre">Recharge V2G et usure des batteries : une journée rejouée</title>
+<meta name="description" data-t-content="description" content="Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -85,6 +85,9 @@ svg .ink { fill: var(--ink); }
 .bulle .l span:first-child { display: inline-flex; align-items: center; color: var(--ink-2); }
 .bulle .l b { font-weight: 600; }
 .vide { padding: 2rem 0; color: var(--ink-2); }
+.ligne-haut { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem 2rem; }
+.ligne-haut .groupe { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; }
+@media (max-width: 640px) { .langue { order: -1; margin-left: auto; } }
 .role-jour { margin: -0.25rem 0 1rem; font-size: 0.95rem; color: var(--ink-2); max-width: 52rem; }
 
 @media (max-width: 640px) { header { padding-top: 2rem; } }
@@ -95,22 +98,30 @@ svg .ink { fill: var(--ink); }
 
 
 
-<section aria-label="Une journée rejouée pas à pas">
+<section aria-label="Une journée rejouée pas à pas" data-t-aria="section">
   <div class="planche">
     <div class="large">
-      <p class="vide" id="sans-donnees" hidden>Aucune donnée : lancez <code>python animation_rl.py</code> dans le dossier d'EV2Gym, qui écrit <code>donnees/projet.js</code> dans ce dossier.</p>
+      <p class="vide" id="sans-donnees" data-t-html="sansDonnees" hidden>Aucune donnée : lancez <code>python animation_rl.py</code> dans le dossier d'EV2Gym, qui écrit <code>donnees/projet.js</code> dans ce dossier.</p>
       <div id="figure">
-        <div class="commandes" role="group" aria-label="Réglages">
-          <fieldset id="fs-scenario" hidden>
-            <legend>Scénario</legend>
-            <div class="seg" id="ctl-scenario"></div>
-          </fieldset>
+        <div class="commandes" role="group" aria-label="Réglages" data-t-aria="reglages">
+          <div class="ligne-haut">
+            <div class="groupe">
+              <fieldset id="fs-scenario" hidden>
+                <legend data-t="scenario">Scénario</legend>
+                <div class="seg" id="ctl-scenario"></div>
+              </fieldset>
+              <fieldset>
+                <legend data-t="journee">Journée de test</legend>
+                <div class="seg" id="ctl-jour"></div>
+              </fieldset>
+            </div>
+            <fieldset class="langue">
+              <legend class="sr" data-t="langue">Langue</legend>
+              <div class="seg petit" id="ctl-langue"></div>
+            </fieldset>
+          </div>
           <fieldset>
-            <legend>Journée de test</legend>
-            <div class="seg" id="ctl-jour"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Méthode</legend>
+            <legend data-t="methode">Méthode</legend>
             <div class="seg" id="ctl-methode"></div>
           </fieldset>
         </div>
@@ -119,45 +130,45 @@ svg .ink { fill: var(--ink); }
         <div class="lecture">
           <button type="button" class="jouer" id="btn-lecture">Rejouer la journée</button>
           <div class="temps">
-            <label for="curseur-temps" class="sr">Heure de la journée</label>
+            <label for="curseur-temps" class="sr" data-t="heureJournee">Heure de la journée</label>
             <input type="range" id="curseur-temps" min="0" max="85" step="1" value="85">
             <output id="horloge" for="curseur-temps"></output>
           </div>
           <fieldset>
-            <legend class="sr">Vitesse de lecture</legend>
+            <legend class="sr" data-t="vitesse">Vitesse de lecture</legend>
             <div class="seg petit" id="ctl-vitesse"></div>
           </fieldset>
         </div>
 
         <div class="fig">
-          <svg id="svg-parking" role="img" aria-label="Le parking vu de haut : énergie de chaque voiture et puissance de sa borne"></svg>
+          <svg id="svg-parking" role="img" aria-label="Le parking vu de haut : énergie de chaque voiture et puissance de sa borne" data-t-aria="ariaParking"></svg>
         </div>
 
         <div class="defile">
-          <table class="bilan" aria-label="Bilan">
+          <table class="bilan" aria-label="Bilan" data-t-aria="bilan">
             <thead><tr>
               <th scope="col" id="bilan-titre">Sur toute la journée</th>
-              <th scope="col">Électricité (€)</th>
-              <th scope="col">Usure des batteries (€)</th>
-              <th scope="col">Coût total (€)</th>
-              <th scope="col">Énergie non livrée (kWh)</th>
-              <th scope="col">Voitures parties sans leur énergie (plus de 0,5 kWh manquant)</th>
-              <th scope="col">Énergie revendue (kWh)</th>
-              <th scope="col">Au-dessus de la limite haute du transformateur (kWh)</th>
-              <th scope="col">Sous la limite basse du transformateur (kWh)</th>
+              <th scope="col" data-t="colElec">Électricité (€)</th>
+              <th scope="col" data-t="colUsure">Usure des batteries (€)</th>
+              <th scope="col" data-t="colTotal">Coût total (€)</th>
+              <th scope="col" data-t="colManquant">Énergie non livrée (kWh)</th>
+              <th scope="col" data-t="colSans">Voitures parties sans leur énergie (plus de 0,5 kWh manquant)</th>
+              <th scope="col" data-t="colRevendu">Énergie revendue (kWh)</th>
+              <th scope="col" data-t="colHaut">Au-dessus de la limite haute du transformateur (kWh)</th>
+              <th scope="col" data-t="colBas">Sous la limite basse du transformateur (kWh)</th>
             </tr></thead>
             <tbody id="bilan-corps"></tbody>
           </table>
         </div>
 
         <div class="fig" id="fig-jour">
-          <p class="fig-titre">Prix de l'électricité (€/kWh), connu la veille</p>
-          <svg id="svg-prix" role="img" aria-label="Prix de l'électricité au cours de la journée"></svg>
-          <p class="fig-titre">Puissance totale des bornes (kW) ; positive en charge, négative en revente</p>
+          <p class="fig-titre" data-t="titrePrix">Prix de l'électricité (€/kWh), connu la veille</p>
+          <svg id="svg-prix" role="img" aria-label="Prix de l'électricité au cours de la journée" data-t-aria="ariaPrix"></svg>
+          <p class="fig-titre" data-t="titrePuissance">Puissance totale des bornes (kW) ; positive en charge, négative en revente</p>
           <div class="cles" id="cles-puissance"></div>
-          <svg id="svg-puissance" role="img" aria-label="Puissance totale des bornes"></svg>
+          <svg id="svg-puissance" role="img" aria-label="Puissance totale des bornes" data-t-aria="ariaPuissance"></svg>
           <p class="fig-titre" id="titre-vehicules">Énergie de chaque voiture, de son arrivée à son départ</p>
-          <svg id="svg-vehicules" role="img" aria-label="Énergie de chaque voiture pendant son séjour"></svg>
+          <svg id="svg-vehicules" role="img" aria-label="Énergie de chaque voiture pendant son séjour" data-t-aria="ariaVehicules"></svg>
           <p class="cles" id="cle-vehicules"></p>
           <div class="bulle" id="bulle" role="status"></div>
         </div>
@@ -174,6 +185,152 @@ svg .ink { fill: var(--ink); }
 <script>
 "use strict";
 (function () {
+const TEXTES = {
+  fr: {
+    titre: "Recharge V2G et usure des batteries : une journée rejouée",
+    description: "Animation d'une journée de recharge et de revente (V2G) dans EV2Gym 2.0 : deux agents PPO avec l'usure des batteries dans la récompense (avec et sans revente), comparés à la charge au plus vite.",
+    section: "Une journée rejouée pas à pas", reglages: "Réglages",
+    sansDonnees: "Aucune donnée : lancez <code>python animation_rl.py</code> dans le dossier d'EV2Gym, qui écrit <code>donnees/projet.js</code> dans ce dossier.",
+    scenario: "Scénario", journee: "Journée de test", methode: "Méthode", langue: "Langue",
+    heureJournee: "Heure de la journée", vitesse: "Vitesse de lecture",
+    ariaParking: "Le parking vu de haut : énergie de chaque voiture et puissance de sa borne",
+    bilan: "Bilan", colElec: "Électricité (€)", colUsure: "Usure des batteries (€)", colTotal: "Coût total (€)",
+    colManquant: "Énergie non livrée (kWh)", colSans: "Voitures parties sans leur énergie (plus de 0,5 kWh manquant)",
+    colRevendu: "Énergie revendue (kWh)", colHaut: "Au-dessus de la limite haute du transformateur (kWh)",
+    colBas: "Sous la limite basse du transformateur (kWh)",
+    titrePrix: "Prix de l'électricité (€/kWh), connu la veille", ariaPrix: "Prix de l'électricité au cours de la journée",
+    titrePuissance: "Puissance totale des bornes (kW) ; positive en charge, négative en revente",
+    ariaPuissance: "Puissance totale des bornes", ariaVehicules: "Énergie de chaque voiture pendant son séjour",
+    locale: "fr-CA",
+    heure: (h, m) => h + " h " + String(m).padStart(2, "0"),
+    heureAxe: h => h + " h",
+    eur: s => s + " €",
+    roles: { ordinaire: "Ordinaire", manque: "Énergie non livrée", revente: "Beaucoup de revente" },
+    pourquoi: {
+      ordinaire: a => `Journée ordinaire : l'écart de coût total (électricité et usure) entre ${a} et la référence y est le plus proche de la médiane des 100 journées de test, et les deux livrent toute l'énergie demandée.`,
+      manque: a => `Parmi les 100 journées de test, c'est celle où ${a} laisse le plus d'énergie non livrée : le pire cas, pas une journée typique.`,
+      revente: a => `Parmi les autres journées de test, c'est celle où ${a} revend le plus d'énergie au réseau.`,
+      choisie: () => "Journée de test choisie à la main.",
+    },
+    agent: "l'agent",
+    graine: (g, d) => `Graine ${g}, ${d}. `, infoJour: (d, g) => `${d} (graine ${g})`,
+    methodes: {},
+    scenarioNom: n => n,
+    rejouer: "Rejouer la journée", pause: "Pause", reprendre: "Reprendre",
+    finJournee: "Fin de la journée", finJourneeAria: "fin de la journée",
+    toute: "Sur toute la journée", jusqua: h => "Jusqu'à " + h,
+    cleLimites: "limites du transformateur pour les bornes (après bâtiment et solaire)",
+    titreVehFin: "Énergie de chaque voiture, de son arrivée à son départ",
+    titreVeh: h => "Énergie de chaque voiture à " + h + " ; trait vertical : son heure de départ (l'agent PPO la connaît)",
+    borneCourt: "B", borne: "Borne",
+    ariaVoiture: (b, a, d) => `Borne ${b}, arrivée ${a}, départ ${d}`,
+    manqueKwh: k => "manque " + k + " kWh",
+    cleEnergie: "énergie (0 à 50 kWh)", cleVoulue: "énergie voulue", cleDepart: "heure de départ", cleNonLivree: "énergie non livrée au départ",
+    partieManque: "partie, manque",
+    toutesParties: "Toutes les voitures sont parties.",
+    parkingVide: "Le parking est vide en fin de journée : appuyez sur « Rejouer la journée ».",
+    intervalle: (a, b) => a + " à " + b, prix: "Prix", limitesBornes: "Limites pour les bornes", deA: (a, b) => a + " à " + b + " kW",
+    arrivee: "Arrivée", depart: "Départ", eArrivee: "Énergie à l'arrivée", eVoulue: "Énergie voulue", eDepart: "Énergie au départ",
+    nonLivree: "Non livrée", usureBatterie: "Usure de la batterie",
+    concl: {
+      debut: (d, g, n, nom, elec, us) => `${d} (graine ${g}), ${n} voitures. ${nom} : ${elec} d'électricité et ${us} d'usure`,
+      ecart: (x, plus, tot) => `, soit ${x} de ${plus ? "plus" : "moins"} que la référence (${tot})`,
+      revend: k => `. Il revend ${k} kWh. `,
+      sans: (n, m, r) => `${n === 1 ? "Une voiture part sans toute son énergie" : n + " voitures partent sans toute leur énergie"} (${m} kWh en tout${r !== null ? ", contre " + r + " pour la référence" : ""}).`,
+      toutes: "Toutes les voitures partent avec l'énergie voulue.",
+      valeur: (m, p, v) => ` Acheter les ${m} kWh non livrés en plus au prix moyen payé par la référence (${p}/kWh) coûterait environ ${v}`,
+      perdu: e => `, plus que les ${e} d'économie : la journée n'est pas vraiment moins chère.`,
+      reste: e => ` : il resterait environ ${e} d'économie.`,
+    },
+    note: (prix, fin, nom, f) => `Usure : le modèle de dégradation d'EV2Gym donne la capacité perdue par chaque batterie (vieillissement calendaire et cyclage). ` +
+      `Nous la convertissons en euros en supposant une batterie à ${prix}/kWh, hors d'usage après ${fin} % de capacité perdue ; ` +
+      `dans ce tableau, elle est comptée au départ de la voiture. Énergie non livrée : énergie demandée qui manque à la voiture quand elle part. ` +
+      `Sous la limite basse : le solaire renvoie vers le réseau plus que le transformateur ne l'autorise, et les voitures n'ont pas absorbé ce surplus en chargeant. La couche empêche la revente d'y contribuer, mais ne force jamais les voitures à charger. ` +
+      `Scénario : ${nom}` + (f === null ? "" : f === 1 ? " (l'énergie revendue est payée au prix d'achat)" : ` (l'énergie revendue est payée ${f} fois le prix d'achat)`) + ".",
+  },
+  en: {
+    titre: "V2G charging and battery wear: one day replayed",
+    description: "Animation of one day of charging and selling back (V2G) in EV2Gym 2.0: two PPO agents with battery wear in their reward (with and without resale), compared with charging as fast as possible.",
+    section: "One day replayed step by step", reglages: "Settings",
+    sansDonnees: "No data: run <code>python animation_rl.py</code> in the EV2Gym folder; it writes <code>donnees/projet.js</code> into this folder.",
+    scenario: "Scenario", journee: "Test day", methode: "Method", langue: "Language",
+    heureJournee: "Time of day", vitesse: "Playback speed",
+    ariaParking: "The car park from above: each car's energy and its charger's power",
+    bilan: "Summary", colElec: "Electricity (€)", colUsure: "Battery wear (€)", colTotal: "Total cost (€)",
+    colManquant: "Energy not delivered (kWh)", colSans: "Cars leaving without their energy (more than 0.5 kWh missing)",
+    colRevendu: "Energy sold back (kWh)", colHaut: "Above the transformer's upper limit (kWh)",
+    colBas: "Below the transformer's lower limit (kWh)",
+    titrePrix: "Electricity price (€/kWh), known the day before", ariaPrix: "Electricity price over the day",
+    titrePuissance: "Total charger power (kW); positive when charging, negative when selling back",
+    ariaPuissance: "Total charger power", ariaVehicules: "Energy of each car during its stay",
+    locale: "en-CA",
+    heure: (h, m) => h + ":" + String(m).padStart(2, "0"),
+    heureAxe: h => h + ":00",
+    eur: s => (s.startsWith("−") ? "−€" + s.slice(1) : "€" + s),
+    roles: { ordinaire: "Ordinary day", manque: "Energy not delivered", revente: "Heavy resale" },
+    pourquoi: {
+      ordinaire: a => `Ordinary day: the total-cost gap (electricity and wear) between ${a} and the reference is the closest to the median of the 100 test days, and both deliver all the requested energy.`,
+      manque: a => `Of the 100 test days, this is the one where ${a} leaves the most energy undelivered: the worst case, not a typical day.`,
+      revente: a => `Among the other test days, this is the one where ${a} sells the most energy back to the grid.`,
+      choisie: () => "Test day chosen by hand.",
+    },
+    agent: "the agent",
+    graine: (g, d) => `Seed ${g}, ${d}. `, infoJour: (d, g) => `${d} (seed ${g})`,
+    methodes: { reference: "Charge as fast as possible + transformer layer", v3: "PPO v3 with layer, dense wear",
+                g2v: "PPO G2V (no resale)" },
+    methodesParNom: { "MPC souple avec usure (nous)": "Soft MPC with wear (ours)",
+                      "MPC natif d'EV2Gym (voit l'avenir)": "EV2Gym's native MPC (sees the future)" },
+    scenarioNom: n => n.replace(/^Revente ×(\d+),(\d+)$/, "Resale ×$1.$2"),
+    rejouer: "Replay the day", pause: "Pause", reprendre: "Resume",
+    finJournee: "End of the day", finJourneeAria: "end of the day",
+    toute: "Whole day", jusqua: h => "Until " + h,
+    cleLimites: "transformer limits for the chargers (after building and solar)",
+    titreVehFin: "Energy of each car, from arrival to departure",
+    titreVeh: h => "Energy of each car at " + h + "; vertical line: its departure time (known to the PPO agent)",
+    borneCourt: "C", borne: "Charger",
+    ariaVoiture: (b, a, d) => `Charger ${b}, arrival ${a}, departure ${d}`,
+    manqueKwh: k => k + " kWh missing",
+    cleEnergie: "energy (0 to 50 kWh)", cleVoulue: "requested energy", cleDepart: "departure time", cleNonLivree: "energy not delivered at departure",
+    partieManque: "left, missing",
+    toutesParties: "All cars have left.",
+    parkingVide: "The car park is empty at the end of the day: press “Replay the day”.",
+    intervalle: (a, b) => a + " to " + b, prix: "Price", limitesBornes: "Limits for the chargers", deA: (a, b) => a + " to " + b + " kW",
+    arrivee: "Arrival", depart: "Departure", eArrivee: "Energy on arrival", eVoulue: "Requested energy", eDepart: "Energy at departure",
+    nonLivree: "Not delivered", usureBatterie: "Battery wear",
+    concl: {
+      debut: (d, g, n, nom, elec, us) => `${d} (seed ${g}), ${n} cars. ${nom}: ${elec} of electricity and ${us} of wear`,
+      ecart: (x, plus, tot) => `, i.e. ${x} ${plus ? "more" : "less"} than the reference (${tot})`,
+      revend: k => `. It sells back ${k} kWh. `,
+      sans: (n, m, r) => `${n === 1 ? "One car leaves without all its energy" : n + " cars leave without all their energy"} (${m} kWh in total${r !== null ? ", against " + r + " for the reference" : ""}).`,
+      toutes: "All cars leave with the energy they wanted.",
+      valeur: (m, p, v) => ` Buying the extra ${m} kWh not delivered at the average price paid by the reference (${p}/kWh) would cost about ${v}`,
+      perdu: e => `, more than the ${e} saved: the day is not really cheaper.`,
+      reste: e => `: about ${e} of savings would remain.`,
+    },
+    note: (prix, fin, nom, f) => `Wear: EV2Gym's degradation model gives the capacity each battery loses (calendar ageing and cycling). ` +
+      `We convert it to euros assuming a battery at ${prix}/kWh that is worn out after losing ${fin}% of its capacity; ` +
+      `in this table, it is counted when the car leaves. Energy not delivered: requested energy still missing when the car leaves. ` +
+      `Below the lower limit: the solar panels send more power back to the grid than the transformer allows, and the cars did not absorb this surplus by charging. The safety layer stops resale from adding to it, but never forces the cars to charge. ` +
+      `Scenario: ${nom}` + (f === null ? "" : f === 1 ? " (energy sold back is paid the purchase price)" : ` (energy sold back is paid ${f} times the purchase price)`) + ".",
+  },
+};
+const LANGUES = [["fr", "Français"], ["en", "English"]];
+function langueInitiale() {
+  const q = (location.search.match(/[?&]lang=(fr|en)\b/) || [])[1];
+  if (q) return q;
+  try { const m = localStorage.getItem("site_v2g_langue"); if (m === "fr" || m === "en") return m; } catch (e) {}
+  return /^fr/i.test(navigator.language || "") ? "fr" : "en";
+}
+let L = langueInitiale(), t = TEXTES[L];
+function textesFixes() {
+  document.documentElement.lang = L;
+  document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t[e.dataset.t]; });
+  document.querySelectorAll("[data-t-html]").forEach(e => { e.innerHTML = t[e.dataset.tHtml]; });
+  document.querySelectorAll("[data-t-aria]").forEach(e => { e.setAttribute("aria-label", t[e.dataset.tAria]); });
+  document.querySelectorAll("[data-t-content]").forEach(e => { e.setAttribute("content", t[e.dataset.tContent]); });
+}
+textesFixes();
+
 const SC = window.SCENARIOS || [];
 if (!SC.length) {
   document.getElementById("sans-donnees").hidden = false;
@@ -184,22 +341,16 @@ const NS = "http://www.w3.org/2000/svg";
 const COUL = { choisi: "#257de0", reference: "#f47230", revente: "#6a4ce2", critique: "#dc3c3d",
                ink: "#17212b", ink2: "#5a6570", axe: "#c2c8cd", bande: "#e9edf0" };
 const SEUIL_SANS = 0.5;
-const ROLES = { ordinaire: "Ordinaire", manque: "Énergie non livrée", revente: "Beaucoup de revente" };
-const POURQUOI = {
-  ordinaire: a => `Journée ordinaire : l'écart de coût total (électricité et usure) entre ${a} et la référence y est le plus proche de la médiane des 100 journées de test, et les deux livrent toute l'énergie demandée.`,
-  manque: a => `Parmi les 100 journées de test, c'est celle où ${a} laisse le plus d'énergie non livrée : le pire cas, pas une journée typique.`,
-  revente: a => `Parmi les autres journées de test, c'est celle où ${a} revend le plus d'énergie au réseau.`,
-  choisie: () => "Journée de test choisie à la main.",
-};
 const VITESSES = [["300", "×1"], ["150", "×2"], ["70", "×4"]];
 const MG = { g: 56, d: 16 };
 
 // ---------- utilitaires ----------
 function nb(v, d = 2) {
   if (v === null || v === undefined || !isFinite(v)) return "–";
-  const s = Math.abs(v).toLocaleString("fr-CA", { minimumFractionDigits: d, maximumFractionDigits: d });
-  return (v < 0 && Number(s.replace(/\s/g, "").replace(",", ".")) !== 0 ? "−" : "") + s;
+  const s = Math.abs(v).toLocaleString(t.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return (v < 0 && Number(Math.abs(v).toFixed(d)) !== 0 ? "−" : "") + s;
 }
+const eur = (v, d = 2) => t.eur(nb(v, d));
 function el(tag, attrs, parent, texte) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
@@ -219,12 +370,12 @@ function graduations(lo, hi, n = 5) {
 function decimales(pas) { return Math.max(0, -Math.floor(Math.log10(pas) + 1e-9)); }
 function dateFr(iso) {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" });
 }
 function heure(J, t) {
   let h = J.debut_h + t * J.dt_h; h = ((h % 24) + 24) % 24;
   const hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60);
-  return hh + " h " + String(mm).padStart(2, "0");
+  return TEXTES[L].heure(hh, mm);
 }
 function somme(M) {
   const s = new Array(M.P[0].length).fill(0);
@@ -236,8 +387,10 @@ function somme(M) {
 const etat = { sc: 0, jour: 0, methode: null, t: null, minuterie: null, vitesse: "150", dejaJoue: false };
 const scenario = () => SC[etat.sc];
 const jour = () => scenario().journees[etat.jour];
-const nomMethode = id => (scenario().methodes.find(m => m.id === id) || {}).nom || id;
-const nomCourt = id => nomMethode(id).split(/ avec | \(/)[0];
+const nomMethode = id => { const m = scenario().methodes.find(u => u.id === id) || {};
+  return (L === "en" && m.nom_en) || t.methodes[id] || (t.methodesParNom || {})[m.nom] || m.nom || id; };
+const nomScenario = s => (L === "en" && s.nom_en) || t.scenarioNom(s.nom);
+const nomCourt = id => nomMethode(id).split(/ avec | with | \(/)[0];
 function methodeParDefaut() {
   const s = scenario(), autre = s.methodes.find(m => m.id !== s.reference);
   return (autre || s.methodes[0]).id;
@@ -258,22 +411,28 @@ function boutons(conteneur, options, actif, auClic) {
 }
 function majCommandes() {
   document.getElementById("fs-scenario").hidden = SC.length < 2;
-  boutons(document.getElementById("ctl-scenario"), SC.map((s, k) => [k, s.nom]), etat.sc, v => {
+  boutons(document.getElementById("ctl-scenario"), SC.map((s, k) => [k, nomScenario(s)]), etat.sc, v => {
     pause(); etat.sc = v; etat.jour = 0; etat.methode = methodeParDefaut(); etat.t = jour().T; majCommandes(); dessiner();
   });
   boutons(document.getElementById("ctl-jour"),
-    scenario().journees.map((j, k) => [k, ROLES[j.role] || dateFr(j.date), dateFr(j.date) + " (graine " + j.graine + ")"]),
+    scenario().journees.map((j, k) => [k, t.roles[j.role] || dateFr(j.date), t.infoJour(dateFr(j.date), j.graine)]),
     etat.jour, v => { pause(); etat.jour = v; etat.t = jour().T; majCommandes(); dessiner(); });
-  boutons(document.getElementById("ctl-methode"), scenario().methodes.map(m => [m.id, m.nom]), etat.methode,
+  boutons(document.getElementById("ctl-methode"), scenario().methodes.map(m => [m.id, nomMethode(m.id)]), etat.methode,
     v => { etat.methode = v; majCommandes(); dessiner(); });
   boutons(document.getElementById("ctl-vitesse"), VITESSES, etat.vitesse,
     v => { etat.vitesse = v; majCommandes(); if (etat.minuterie) { pause(); jouer(); } });
+  boutons(document.getElementById("ctl-langue"), LANGUES, L, v => {
+    L = v; t = TEXTES[L];
+    try { localStorage.setItem("site_v2g_langue", L); } catch (e) {}
+    try { const u = new URL(location.href); u.searchParams.set("lang", L); history.replaceState(null, "", u); } catch (e) {}
+    textesFixes(); majCommandes(); dessiner();
+  });
 }
 
 // ---------- lecture ----------
 function majBouton() {
   const b = document.getElementById("btn-lecture"), T = jour().T;
-  b.textContent = etat.minuterie ? "Pause" : etat.t > 0 && etat.t < T ? "Reprendre" : "Rejouer la journée";
+  b.textContent = etat.minuterie ? t.pause : etat.t > 0 && etat.t < T ? t.reprendre : t.rejouer;
   b.classList.toggle("en-cours", !!etat.minuterie);
 }
 function jouer() {
@@ -311,11 +470,12 @@ function bilan(J, M, tc) {
 }
 
 function axeTemps(svg, J, x, y0) {
+  const t_ = TEXTES[L];
   for (let t = 0; t <= J.T; t++) {
     const h = J.debut_h + t * J.dt_h;
     if (Math.abs(h - Math.round(h)) > 1e-6 || Math.round(h) % 3 !== 0) continue;
     el("line", { x1: x(t), x2: x(t), y1: y0, y2: y0 + 4, class: "axe" }, svg);
-    el("text", { x: x(t), y: y0 + 17, "text-anchor": "middle" }, svg, heure(J, t).replace(" 00", ""));
+    el("text", { x: x(t), y: y0 + 17, "text-anchor": "middle" }, svg, t_.heureAxe(((Math.round(h) % 24) + 24) % 24));
   }
 }
 function paliers(vals, x, y) {
@@ -337,15 +497,15 @@ function dessiner() {
   curseurs = [];
 
   const ct = document.getElementById("curseur-temps");
-  ct.max = T; ct.value = tc; ct.setAttribute("aria-valuetext", fini ? "fin de la journée" : heure(J, tc));
-  document.getElementById("horloge").textContent = fini ? "Fin de la journée" : heure(J, tc);
+  ct.max = T; ct.value = tc; ct.setAttribute("aria-valuetext", fini ? t.finJourneeAria : heure(J, tc));
+  document.getElementById("horloge").textContent = fini ? t.finJournee : heure(J, tc);
   majBouton();
 
   document.getElementById("role-jour").textContent =
-    `Graine ${J.graine}, ${dateFr(J.date)}. ${(POURQUOI[J.role] || POURQUOI.choisie)(S.choix_selon ? nomCourt(S.choix_selon) : "l'agent")}`;
+    t.graine(J.graine, dateFr(J.date)) + (t.pourquoi[J.role] || t.pourquoi.choisie)(S.choix_selon ? nomCourt(S.choix_selon) : t.agent);
 
   // bilan
-  document.getElementById("bilan-titre").textContent = fini ? "Sur toute la journée" : "Jusqu'à " + heure(J, tc);
+  document.getElementById("bilan-titre").textContent = fini ? t.toute : t.jusqua(heure(J, tc));
   const corps = document.getElementById("bilan-corps"); vider(corps);
   S.methodes.map(m => m.id).filter(id => J.methodes[id]).forEach(id => {
     const c = id === mid ? COUL.choisi : id === ref ? COUL.reference : "transparent";
@@ -404,23 +564,21 @@ function dessiner() {
   };
   cle(COUL.choisi, nomMethode(mid));
   if (R) cle(COUL.reference, nomMethode(ref));
-  cle(COUL.ink2, "limites du transformateur pour les bornes (après bâtiment et solaire)", true);
+  cle(COUL.ink2, t.cleLimites, true);
 
   // voitures
   const sV = document.getElementById("svg-vehicules"); vider(sV);
   const V = M.vehicules, RH = 40, H3 = V.length * RH + 36;
   sV.setAttribute("viewBox", `0 0 ${W} ${H3}`);
-  document.getElementById("titre-vehicules").textContent = fini
-    ? "Énergie de chaque voiture, de son arrivée à son départ"
-    : "Énergie de chaque voiture à " + heure(J, tc) + " ; trait vertical : son heure de départ (l'agent PPO la connaît)";
+  document.getElementById("titre-vehicules").textContent = fini ? t.titreVehFin : t.titreVeh(heure(J, tc));
   V.forEach((v, k) => {
     const y0 = 4 + k * RH, yb = y0 + 6, hb = RH - 12, i = v.borne, E = M.E[i];
     const yE = e => yb + hb - 3 - (e / 50) * (hb - 6);
     const present = !fini && v.arrivee <= tc && tc <= v.depart, futur = !fini && v.arrivee > tc;
     const g = el("g", { tabindex: futur ? -1 : 0, role: "img",
-      "aria-label": `Borne ${i + 1}, arrivée ${heure(J, v.arrivee)}, départ ${heure(J, v.depart + 1)}` }, sV);
+      "aria-label": t.ariaVoiture(i + 1, heure(J, v.arrivee), heure(J, v.depart + 1)) }, sV);
     el("rect", { x: 0, y: y0, width: W, height: RH, fill: "transparent" }, g);
-    el("text", { x: MG.g - 8, y: yb + hb / 2 + 4, "text-anchor": "end", opacity: futur ? 0.35 : 1 }, g, "B" + (i + 1));
+    el("text", { x: MG.g - 8, y: yb + hb / 2 + 4, "text-anchor": "end", opacity: futur ? 0.35 : 1 }, g, t.borneCourt + (i + 1));
     if (futur) return;
     const fin = present ? tc : v.depart + 1;
     el("rect", { x: x(v.arrivee), y: yb, width: Math.max(2, x(fin) - x(v.arrivee)), height: hb, rx: 3, fill: COUL.bande }, g);
@@ -434,7 +592,7 @@ function dessiner() {
       el("circle", { cx: x(tc), cy: yE(eNow), r: 4, fill: COUL.choisi, stroke: "#fff", "stroke-width": 2 }, g);
     } else if (v.manquant > SEUIL_SANS) {
       el("circle", { cx: x(v.depart + 1), cy: yE(v.e_fin), r: 5, fill: COUL.critique, stroke: "#fff", "stroke-width": 2 }, g);
-      el("text", { x: x(v.depart + 1) + 9, y: yE(v.e_fin) + 4, class: "ink" }, g, "manque " + nb(v.manquant, 1) + " kWh");
+      el("text", { x: x(v.depart + 1) + 9, y: yE(v.e_fin) + 4, class: "ink" }, g, t.manqueKwh(nb(v.manquant, 1)));
     }
     g.addEventListener("pointerenter", ev => bulleVoiture(ev, J, v, present));
     g.addEventListener("pointermove", placer);
@@ -447,10 +605,10 @@ function dessiner() {
   maintenant(sV, x, tc, 0, H3 - 28, T);
   const kv = document.getElementById("cle-vehicules"); vider(kv);
   const ajouter = html => { const s = document.createElement("span"); s.innerHTML = html; kv.appendChild(s); };
-  ajouter(`<span class="cle" style="border-color:${COUL.choisi}"></span>énergie (0 à 50 kWh)`);
-  ajouter(`<span class="cle" style="border-color:${COUL.axe};border-top-width:1px"></span>énergie voulue`);
-  if (!fini) ajouter(`<span class="cle" style="width:2px;height:12px;border-top:0;border-left:2px solid ${COUL.ink}"></span>heure de départ`);
-  ajouter(`<span class="cle-pt" style="background:${COUL.critique}"></span>énergie non livrée au départ`);
+  ajouter(`<span class="cle" style="border-color:${COUL.choisi}"></span>${t.cleEnergie}`);
+  ajouter(`<span class="cle" style="border-color:${COUL.axe};border-top-width:1px"></span>${t.cleVoulue}`);
+  if (!fini) ajouter(`<span class="cle" style="width:2px;height:12px;border-top:0;border-left:2px solid ${COUL.ink}"></span>${t.cleDepart}`);
+  ajouter(`<span class="cle-pt" style="background:${COUL.critique}"></span>${t.cleNonLivree}`);
 
   // survol des graphiques de prix et de puissance
   [sP, sW].forEach(s => {
@@ -461,34 +619,27 @@ function dessiner() {
 
   // conclusion de la journée
   const tot = m => m.cout + m.usure_eur, nSans = V.filter(v => v.manquant > SEUIL_SANS).length;
-  let txt = `${dateFr(J.date)} (graine ${J.graine}), ${V.length} voitures. ${nomMethode(mid)} : ${nb(M.cout)} € d'électricité et ${nb(M.usure_eur)} € d'usure`;
+  const C = t.concl;
+  let txt = C.debut(dateFr(J.date), J.graine, V.length, nomMethode(mid), eur(M.cout), eur(M.usure_eur));
   if (R) {
     const dlt = tot(M) - tot(R);
-    txt += `, soit ${nb(Math.abs(dlt))} € de ${dlt >= 0 ? "plus" : "moins"} que la référence (${nb(tot(R))} €)`;
+    txt += C.ecart(eur(Math.abs(dlt)), dlt >= 0, eur(tot(R)));
   }
-  txt += M.revendu > 0.5 ? `. Il revend ${nb(M.revendu, 0)} kWh. ` : ". ";
-  txt += nSans ? `${nSans === 1 ? "Une voiture part sans toute son énergie" : nSans + " voitures partent sans toute leur énergie"} (${nb(M.manquant, 1)} kWh en tout${R ? ", contre " + nb(R.manquant, 1) + " pour la référence" : ""}).`
-               : "Toutes les voitures partent avec l'énergie voulue.";
+  txt += M.revendu > 0.5 ? C.revend(nb(M.revendu, 0)) : ". ";
+  txt += nSans ? C.sans(nSans, nb(M.manquant, 1), R ? nb(R.manquant, 1) : null) : C.toutes;
   if (R && tot(M) < tot(R) && M.manquant > R.manquant + 0.5) {
-    let kwh = 0, eur = 0;
-    R.P.forEach(l => l.forEach((v, s) => { if (v > 0) { kwh += v * J.dt_h; eur += v * J.dt_h * J.prix[s]; } }));
+    let kwh = 0, euros = 0;
+    R.P.forEach(l => l.forEach((v, s) => { if (v > 0) { kwh += v * J.dt_h; euros += v * J.dt_h * J.prix[s]; } }));
     if (kwh > 0) {
-      const pR = eur / kwh, manque = M.manquant - R.manquant, valeur = manque * pR, eco = tot(R) - tot(M);
-      txt += ` Acheter les ${nb(manque, 1)} kWh non livrés en plus au prix moyen payé par la référence (${nb(pR)} €/kWh) coûterait environ ${nb(valeur, 0)} €`
-           + (valeur >= eco ? `, plus que les ${nb(eco)} € d'économie : la journée n'est pas vraiment moins chère.` : ` : il resterait environ ${nb(eco - valeur)} € d'économie.`);
+      const pR = euros / kwh, manque = M.manquant - R.manquant, valeur = manque * pR, eco = tot(R) - tot(M);
+      txt += C.valeur(nb(manque, 1), eur(pR), eur(valeur, 0)) + (valeur >= eco ? C.perdu(eur(eco)) : C.reste(eur(eco - valeur)));
     }
   }
   document.getElementById("legende").textContent = txt;
   const prixBat = S.prix_kwh_batterie ?? 120, finVie = S.fin_de_vie ?? 0.2;
-  const revente = S.facteur_revente == null ? ""
-    : Number(S.facteur_revente) === 1 ? " (l'énergie revendue est payée au prix d'achat)"
-    : ` (l'énergie revendue est payée ${nb(Number(S.facteur_revente), 1)} fois le prix d'achat)`;
+  const f = S.facteur_revente == null ? null : Number(S.facteur_revente);
   document.getElementById("note-usure").textContent =
-    `Usure : le modèle de dégradation d'EV2Gym donne la capacité perdue par chaque batterie (vieillissement calendaire et cyclage). ` +
-    `Nous la convertissons en euros en supposant une batterie à ${prixBat} €/kWh, hors d'usage après ${Math.round(finVie * 100)} % de capacité perdue ; ` +
-    `dans ce tableau, elle est comptée au départ de la voiture. Énergie non livrée : énergie demandée qui manque à la voiture quand elle part. ` +
-    `Sous la limite basse : le solaire renvoie vers le réseau plus que le transformateur ne l'autorise, et les voitures n'ont pas absorbé ce surplus en chargeant. La couche empêche la revente d'y contribuer, mais ne force jamais les voitures à charger. ` +
-    `Scénario : ${S.nom}${revente}.`;
+    t.note(eur(prixBat, 0), Math.round(finVie * 100), nomScenario(S), f === null || f === 1 ? f : nb(f, 1));
 }
 
 // ---------- parking vu de haut ----------
@@ -501,7 +652,7 @@ function dessinerParking(J, M, tc, W) {
     const gx = x0 + (i % parLigne) * sw, gy = 4 + Math.floor(i / parLigne) * HR;
     el("line", { x1: gx, x2: gx, y1: gy, y2: gy + 100, class: "axe" }, s);
     if (i % parLigne === parLigne - 1 || i === n - 1) el("line", { x1: gx + sw, x2: gx + sw, y1: gy, y2: gy + 100, class: "axe" }, s);
-    el("text", { x: gx + sw / 2, y: gy + 117, "text-anchor": "middle" }, s, "B" + (i + 1));
+    el("text", { x: gx + sw / 2, y: gy + 117, "text-anchor": "middle" }, s, t.borneCourt + (i + 1));
     const cw = Math.min(sw * 0.62, 64), cx = gx + (sw - cw) / 2, cy = gy + 6, ch = 58;
     const v = fini ? null : M.vehicules.find(w => w.borne === i && w.arrivee <= tc && tc <= w.depart);
     if (v) {
@@ -520,13 +671,13 @@ function dessinerParking(J, M, tc, W) {
       const w = M.vehicules.find(u => u.borne === i && u.depart < tc && u.depart >= tc - 4 && u.manquant > SEUIL_SANS);
       if (w) {
         el("rect", { x: cx, y: cy, width: cw, height: ch, rx: 9, fill: "none", stroke: COUL.critique, "stroke-width": 1.5 }, s);
-        el("text", { x: gx + sw / 2, y: gy + 80, "text-anchor": "middle", class: "ink", "font-size": 12 }, s, "partie, manque");
+        el("text", { x: gx + sw / 2, y: gy + 80, "text-anchor": "middle", class: "ink", "font-size": 12 }, s, t.partieManque);
         el("text", { x: gx + sw / 2, y: gy + 95, "text-anchor": "middle", class: "ink", "font-size": 12 }, s, nb(w.manquant, 0) + " kWh");
       }
     }
   }
   if (fini) el("text", { x: W / 2, y: 52, "text-anchor": "middle", class: "ink", "font-size": 14 }, s,
-               etat.dejaJoue ? "Toutes les voitures sont parties." : "Le parking est vide en fin de journée : appuyez sur « Rejouer la journée ».");
+               etat.dejaJoue ? t.toutesParties : t.parkingVide);
 }
 
 // ---------- bulles ----------
@@ -552,25 +703,25 @@ function survolTemps(ev, s, J, x, D) {
   const pt = s.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
   const t = Math.min(J.T - 1, Math.max(0, Math.floor(x.inv(pt.matrixTransform(s.getScreenCTM().inverse()).x))));
   curseurs.forEach(c => { c.ligne.style.display = ""; c.ligne.setAttribute("x1", x(t + 0.5)); c.ligne.setAttribute("x2", x(t + 0.5)); });
-  titre(heure(J, t) + " à " + heure(J, t + 1));
-  ligne(null, "Prix", nb(J.prix[t], 3) + " €/kWh");
+  titre(TEXTES[L].intervalle(heure(J, t), heure(J, t + 1)));
+  ligne(null, TEXTES[L].prix, nb(J.prix[t], 3) + " €/kWh");
   if (t < D.tc) {
     ligne(COUL.choisi, nomMethode(D.mid), nb(D.pm[t], 1) + " kW");
     if (D.ref) ligne(COUL.reference, nomMethode(D.ref), nb(D.pr[t], 1) + " kW");
   }
-  ligne(COUL.ink2, "Limites pour les bornes", nb(D.bas[t], 0) + " à " + nb(D.haut[t], 0) + " kW");
+  ligne(COUL.ink2, TEXTES[L].limitesBornes, TEXTES[L].deA(nb(D.bas[t], 0), nb(D.haut[t], 0)));
   bulle.style.display = "block"; placer(ev);
 }
 function bulleVoiture(ev, J, v, present) {
-  titre("Borne " + (v.borne + 1));
-  ligne(null, "Arrivée", heure(J, v.arrivee));
-  ligne(null, "Départ", heure(J, v.depart + 1));
-  ligne(null, "Énergie à l'arrivée", nb(v.e_arr, 1) + " kWh");
-  ligne(null, "Énergie voulue", nb(v.cible, 1) + " kWh");
+  titre(t.borne + " " + (v.borne + 1));
+  ligne(null, t.arrivee, heure(J, v.arrivee));
+  ligne(null, t.depart, heure(J, v.depart + 1));
+  ligne(null, t.eArrivee, nb(v.e_arr, 1) + " kWh");
+  ligne(null, t.eVoulue, nb(v.cible, 1) + " kWh");
   if (!present) {
-    ligne(null, "Énergie au départ", nb(v.e_fin, 1) + " kWh");
-    if (v.manquant > 0.05) ligne(COUL.critique, "Non livrée", nb(v.manquant, 1) + " kWh");
-    ligne(null, "Usure de la batterie", nb(v.usure_eur, 2) + " €");
+    ligne(null, t.eDepart, nb(v.e_fin, 1) + " kWh");
+    if (v.manquant > 0.05) ligne(COUL.critique, t.nonLivree, nb(v.manquant, 1) + " kWh");
+    ligne(null, t.usureBatterie, eur(v.usure_eur));
   }
   bulle.style.display = "block"; placer(ev);
 }
